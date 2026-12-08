@@ -1,33 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- tcs3408 光感分档（lux）：10 档，对应 11 个背光值 -->
+    <!-- v1.3 加密曲线：13 档 lux / 14 个背光值，低照度段细分 -->
     <integer-array name="config_autoBrightnessLevels">
         <item>1</item>
-        <item>10</item>
+        <item>5</item>
+        <item>15</item>
         <item>40</item>
         <item>100</item>
-        <item>325</item>
-        <item>1000</item>
-        <item>2500</item>
-        <item>7000</item>
-        <item>16000</item>
-        <item>40000</item>
-    </integer-array>
-    <!-- 背光值 0-255：数量必须 = levels + 1 -->
-    <integer-array name="config_autoBrightnessLcdBacklightValues">
-        <item>6</item>
-        <item>12</item>
-        <item>22</item>
-        <item>34</item>
-        <item>50</item>
-        <item>78</item>
-        <item>112</item>
-        <item>152</item>
         <item>200</item>
-        <item>236</item>
+        <item>400</item>
+        <item>800</item>
+        <item>1500</item>
+        <item>3000</item>
+        <item>8000</item>
+        <item>20000</item>
+        <item>50000</item>
+    </integer-array>
+    <integer-array name="config_autoBrightnessLcdBacklightValues">
+        <item>4</item>
+        <item>6</item>
+        <item>10</item>
+        <item>18</item>
+        <item>30</item>
+        <item>46</item>
+        <item>62</item>
+        <item>80</item>
+        <item>100</item>
+        <item>124</item>
+        <item>152</item>
+        <item>186</item>
+        <item>218</item>
         <item>255</item>
     </integer-array>
-    <integer name="config_autoBrightnessBrighteningLightDebounce">3000</integer>
-    <integer name="config_autoBrightnessDarkeningLightDebounce">1500</integer>
+    <!-- 响应速度：增亮 800ms，变暗 400ms -->
+    <integer name="config_autoBrightnessBrighteningLightDebounce">800</integer>
+    <integer name="config_autoBrightnessDarkeningLightDebounce">400</integer>
+    <!-- 光感采样率 100ms -->
+    <integer name="config_autoBrightnessLightSensorRate">100</integer>
+    <integer name="config_autoBrightnessInitialLightSensorRate">100</integer>
     <bool name="config_automatic_brightness_available">true</bool>
 </resources>
