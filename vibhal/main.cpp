@@ -1,5 +1,5 @@
 // Avium vibhal: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
-// Talks directly to /sys/class/timed_output/vibrator (duration/enable/gain).
+// talks to /sys/class/timed_output/vibrator; the value written to "enable" is the play time in ms
 
 #include <aidl/android/hardware/vibrator/BnVibrator.h>
 #include <android/binder_ibinder.h>
@@ -53,7 +53,6 @@ void writeNode(const char* node, const char* value) {
     close(fd);
 }
 
-// gain accepts decimal 0..255 (driver default 0x80 = 128)
 void applyAmplitudeLocked() {
     int amp = g_amp.load(std::memory_order_relaxed);
     if (amp < 0) amp = 0;
@@ -71,8 +70,7 @@ void buzzBlocking(int durationMs) {
     char buf[16];
     applyAmplitudeLocked();
     snprintf(buf, sizeof(buf), "%d", durationMs);
-    writeNode("duration", buf);
-    writeNode("enable", "1");
+    writeNode("enable", buf);
     int slept = 0;
     while (slept < durationMs && !g_cancel.load(std::memory_order_relaxed)) {
         usleep(2000);
@@ -95,22 +93,22 @@ struct Profile {
 
 Profile profileFor(int effect) {
     switch (effect) {
-        case 0: return {20, 1, 0};   // CLICK
-        case 1: return {15, 2, 55};  // DOUBLE_CLICK
-        case 2: return {10, 1, 0};   // TICK
-        case 3: return {35, 1, 0};   // THUD
-        case 4: return {8, 1, 0};    // POP
-        case 5: return {45, 1, 0};   // HEAVY_CLICK
-        case 6: return {6, 1, 0};    // TEXTURE_TICK
+        case 0: return {20, 1, 0};
+        case 1: return {15, 2, 55};
+        case 2: return {10, 1, 0};
+        case 3: return {35, 1, 0};
+        case 4: return {8, 1, 0};
+        case 5: return {45, 1, 0};
+        case 6: return {6, 1, 0};
         default: return {20, 1, 0};
     }
 }
 
 int strengthScale(int strength) {
     switch (strength) {
-        case 0: return 60;   // LIGHT
-        case 1: return 80;   // MEDIUM
-        case 2: return 100;  // STRONG
+        case 0: return 60;
+        case 1: return 80;
+        case 2: return 100;
         default: return 100;
     }
 }
@@ -133,7 +131,6 @@ void playProfile(int effect, int strength) {
 class Vib : public BnVibrator {
   public:
     ScopedAStatus getCapabilities(int32_t* _out) override {
-        // no callback capability: perform() blocks until the effect finishes
         *_out = 0;
         return ScopedAStatus::ok();
     }
