@@ -1,5 +1,11 @@
-// Avium vibhal: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
-// talks to /sys/class/timed_output/vibrator; the value written to "enable" is the play time in ms
+// Avium vibhal v3: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
+//
+// Design goals:
+//   * lowest possible latency: one effect = ONE write to
+//     /sys/class/timed_output/vibrator/enable (the value is the play time in ms;
+//     the driver stops itself afterwards), then return immediately.
+//   * no open/close per call: node fds stay open for the process lifetime.
+//   * tunable from /data/adb/vibhal/config without rebuilding.
 
 #include <aidl/android/hardware/vibrator/BnVibrator.h>
 #include <android/binder_ibinder.h>
@@ -35,54 +41,93 @@ using ndk::ScopedAStatus;
 namespace {
 
 constexpr const char* kDir = "/sys/class/timed_output/vibrator";
+constexpr const char* kCfgPath = "/data/adb/vibhal/config";
 
-std::mutex g_mtx;
-std::atomic<int> g_amp{255};
-std::atomic<bool> g_cancel{false};
+struct Cfg {
+    int clickMs = 25;
+    int doubleMs = 18;
+    int doubleGapMs = 60;
+    int tickMs = 12;
+    int thudMs = 40;
+    int popMs = 10;
+    int heavyMs = 50;
+    int textureMs = 8;
+    int gain = 255;
+    int vmax = -1;
+    int mback = -1;
+} g_cfg;
 
-void writeNode(const char* node, const char* value) {
-    char path[160];
-    snprintf(path, sizeof(path), "%s/%s", kDir, node);
-    int fd = open(path, O_WRONLY | O_CLOEXEC);
-    if (fd < 0) {
-        LOGI("open %s failed: %s", path, strerror(errno));
+std::mutex g_ioMtx;
+int g_fdEnable = -1;
+int g_fdGain = -1;
+int g_lastGain = -1;
+
+void loadConfig() {
+    FILE* f = fopen(kCfgPath, "re");
+    if (f == nullptr) {
+        LOGI("no config at %s, using defaults", kCfgPath);
         return;
     }
-    ssize_t n = write(fd, value, strlen(value));
-    if (n < 0) LOGI("write %s=%s failed: %s", path, value, strerror(errno));
-    close(fd);
+    char line[128];
+    while (fgets(line, sizeof(line), f) != nullptr) {
+        char key[48];
+        int val = 0;
+        if (sscanf(line, "%47[A-Za-z0-9_]=%d", key, &val) != 2) continue;
+        std::string k(key);
+        if (k == "click_ms") g_cfg.clickMs = val;
+        else if (k == "double_ms") g_cfg.doubleMs = val;
+        else if (k == "double_gap_ms") g_cfg.doubleGapMs = val;
+        else if (k == "tick_ms") g_cfg.tickMs = val;
+        else if (k == "thud_ms") g_cfg.thudMs = val;
+        else if (k == "pop_ms") g_cfg.popMs = val;
+        else if (k == "heavy_ms") g_cfg.heavyMs = val;
+        else if (k == "texture_ms") g_cfg.textureMs = val;
+        else if (k == "gain") g_cfg.gain = val;
+        else if (k == "vmax") g_cfg.vmax = val;
+        else if (k == "mback") g_cfg.mback = val;
+        else LOGI("unknown config key %s", key);
+    }
+    fclose(f);
+    LOGI("config: click=%d double=%d/%d tick=%d thud=%d pop=%d heavy=%d texture=%d gain=%d vmax=%d mback=%d",
+         g_cfg.clickMs, g_cfg.doubleMs, g_cfg.doubleGapMs, g_cfg.tickMs, g_cfg.thudMs, g_cfg.popMs,
+         g_cfg.heavyMs, g_cfg.textureMs, g_cfg.gain, g_cfg.vmax, g_cfg.mback);
 }
 
-void applyAmplitudeLocked() {
-    int amp = g_amp.load(std::memory_order_relaxed);
+int openNode(const char* name) {
+    char path[160];
+    snprintf(path, sizeof(path), "%s/%s", kDir, name);
+    int fd = open(path, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) LOGI("open %s failed: %s", path, strerror(errno));
+    return fd;
+}
+
+void writeNode(int& fd, const char* name, const char* value) {
+    std::lock_guard<std::mutex> lk(g_ioMtx);
+    if (fd < 0) fd = openNode(name);
+    if (fd < 0) return;
+    if (write(fd, value, strlen(value)) < 0) {
+        LOGI("write %s=%s failed: %s", name, value, strerror(errno));
+    }
+}
+
+void setGain(int amp) {
     if (amp < 0) amp = 0;
     if (amp > 255) amp = 255;
+    if (amp == g_lastGain) return;
     char buf[16];
     snprintf(buf, sizeof(buf), "%d", amp);
-    writeNode("gain", buf);
+    writeNode(g_fdGain, "gain", buf);
+    g_lastGain = amp;
 }
 
-void buzzBlocking(int durationMs) {
-    if (durationMs <= 0) return;
-    if (durationMs > 2000) durationMs = 2000;
-    std::lock_guard<std::mutex> lk(g_mtx);
-    g_cancel.store(false, std::memory_order_relaxed);
+// Fire and forget: the driver plays for <ms> and stops on its own.
+void pulse(int ms, int amp) {
+    if (ms <= 0) return;
+    if (ms > 3000) ms = 3000;
+    setGain(amp);
     char buf[16];
-    applyAmplitudeLocked();
-    snprintf(buf, sizeof(buf), "%d", durationMs);
-    writeNode("enable", buf);
-    int slept = 0;
-    while (slept < durationMs && !g_cancel.load(std::memory_order_relaxed)) {
-        usleep(2000);
-        slept += 2;
-    }
-    writeNode("enable", "0");
-}
-
-void stopVibration() {
-    g_cancel.store(true, std::memory_order_relaxed);
-    std::lock_guard<std::mutex> lk(g_mtx);
-    writeNode("enable", "0");
+    snprintf(buf, sizeof(buf), "%d", ms);
+    writeNode(g_fdEnable, "enable", buf);
 }
 
 struct Profile {
@@ -93,21 +138,21 @@ struct Profile {
 
 Profile profileFor(int effect) {
     switch (effect) {
-        case 0: return {20, 1, 0};
-        case 1: return {15, 2, 55};
-        case 2: return {10, 1, 0};
-        case 3: return {35, 1, 0};
-        case 4: return {8, 1, 0};
-        case 5: return {45, 1, 0};
-        case 6: return {6, 1, 0};
-        default: return {20, 1, 0};
+        case 0: return {g_cfg.clickMs, 1, 0};
+        case 1: return {g_cfg.doubleMs, 2, g_cfg.doubleGapMs};
+        case 2: return {g_cfg.tickMs, 1, 0};
+        case 3: return {g_cfg.thudMs, 1, 0};
+        case 4: return {g_cfg.popMs, 1, 0};
+        case 5: return {g_cfg.heavyMs, 1, 0};
+        case 6: return {g_cfg.textureMs, 1, 0};
+        default: return {g_cfg.clickMs, 1, 0};
     }
 }
 
 int strengthScale(int strength) {
     switch (strength) {
-        case 0: return 60;
-        case 1: return 80;
+        case 0: return 70;
+        case 1: return 85;
         case 2: return 100;
         default: return 100;
     }
@@ -115,17 +160,18 @@ int strengthScale(int strength) {
 
 void playProfile(int effect, int strength) {
     Profile p = profileFor(effect);
-    int saved = g_amp.load(std::memory_order_relaxed);
-    int scaled = saved * strengthScale(strength) / 100;
-    if (scaled < 16) scaled = 16;
-    g_amp.store(scaled, std::memory_order_relaxed);
-    for (int i = 0; i < p.repeat; ++i) {
-        if (g_cancel.load(std::memory_order_relaxed)) break;
-        buzzBlocking(p.ms);
-        if (i + 1 < p.repeat && p.gapMs > 0) usleep(p.gapMs * 1000);
+    int amp = g_cfg.gain * strengthScale(strength) / 100;
+    if (amp < 16) amp = 16;
+    if (p.repeat <= 1) {
+        pulse(p.ms, amp);
+        return;
     }
-    g_amp.store(saved, std::memory_order_relaxed);
-    g_cancel.store(false, std::memory_order_relaxed);
+    std::thread([p, amp]() {
+        for (int i = 0; i < p.repeat; ++i) {
+            pulse(p.ms, amp);
+            if (i + 1 < p.repeat && p.gapMs > 0) usleep(p.gapMs * 1000);
+        }
+    }).detach();
 }
 
 class Vib : public BnVibrator {
@@ -136,15 +182,14 @@ class Vib : public BnVibrator {
     }
 
     ScopedAStatus off() override {
-        stopVibration();
+        writeNode(g_fdEnable, "enable", "0");
         return ScopedAStatus::ok();
     }
 
     ScopedAStatus on(int32_t timeoutMs,
                      const std::shared_ptr<IVibratorCallback>& callback) override {
         (void)callback;
-        int ms = timeoutMs;
-        std::thread([ms]() { buzzBlocking(ms); }).detach();
+        pulse(timeoutMs, g_cfg.gain);
         return ScopedAStatus::ok();
     }
 
@@ -154,7 +199,7 @@ class Vib : public BnVibrator {
         (void)callback;
         int e = static_cast<int>(effect);
         Profile p = profileFor(e);
-        *_out = p.ms * p.repeat + p.gapMs * (p.repeat > 1 ? p.repeat - 1 : 0);
+        *_out = p.ms;
         playProfile(e, static_cast<int>(strength));
         return ScopedAStatus::ok();
     }
@@ -169,7 +214,7 @@ class Vib : public BnVibrator {
         int amp = static_cast<int>(amplitude * 255.0f);
         if (amp < 0) amp = 0;
         if (amp > 255) amp = 255;
-        g_amp.store(amp, std::memory_order_relaxed);
+        g_cfg.gain = amp;
         return ScopedAStatus::ok();
     }
 
@@ -195,20 +240,24 @@ class Vib : public BnVibrator {
 
     ScopedAStatus getPrimitiveDuration(CompositePrimitive primitive, int32_t* _out) override {
         (void)primitive;
-        *_out = 20;
+        *_out = g_cfg.clickMs;
         return ScopedAStatus::ok();
     }
 
     ScopedAStatus compose(const std::vector<CompositeEffect>& composite,
                           const std::shared_ptr<IVibratorCallback>& callback) override {
         (void)callback;
-        int total = 0;
-        for (const auto& step : composite) {
-            (void)step;
-            total += 20;
+        std::vector<CompositeEffect> steps = composite;
+        if (steps.empty()) {
+            pulse(g_cfg.clickMs, g_cfg.gain);
+            return ScopedAStatus::ok();
         }
-        if (total <= 0) total = 20;
-        buzzBlocking(total);
+        std::thread([steps]() {
+            for (const auto& step : steps) {
+                (void)step;
+                pulse(g_cfg.clickMs, g_cfg.gain);
+            }
+        }).detach();
         return ScopedAStatus::ok();
     }
 
@@ -273,7 +322,7 @@ class Vib : public BnVibrator {
                               const std::shared_ptr<IVibratorCallback>& callback) override {
         (void)composite;
         (void)callback;
-        buzzBlocking(20);
+        pulse(g_cfg.clickMs, g_cfg.gain);
         return ScopedAStatus::ok();
     }
 };
@@ -282,14 +331,33 @@ class Vib : public BnVibrator {
 
 int main(int argc, char** argv) {
     if (argc >= 3 && strcmp(argv[1], "--pulse") == 0) {
-        buzzBlocking(atoi(argv[2]));
+        loadConfig();
+        pulse(atoi(argv[2]), g_cfg.gain);
         return 0;
     }
     if (argc >= 3 && strcmp(argv[1], "--amp") == 0) {
-        g_amp.store(atoi(argv[2]), std::memory_order_relaxed);
-        buzzBlocking(150);
+        loadConfig();
+        pulse(150, atoi(argv[2]));
         return 0;
     }
+
+    loadConfig();
+
+    if (g_cfg.vmax >= 0) {
+        char buf[16];
+        snprintf(buf, sizeof(buf), "%d", g_cfg.vmax);
+        int fd = -1;
+        writeNode(fd, "vmax", buf);
+        if (fd >= 0) close(fd);
+    }
+    if (g_cfg.mback >= 0) {
+        char buf[16];
+        snprintf(buf, sizeof(buf), "%d", g_cfg.mback);
+        int fd = -1;
+        writeNode(fd, "set_mback", buf);
+        if (fd >= 0) close(fd);
+    }
+    setGain(g_cfg.gain);
 
     using SetMaxFn = void (*)(uint32_t);
     using BoolFn = bool (*)();
