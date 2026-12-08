@@ -18,7 +18,7 @@ public class FodA11y extends AccessibilityService {
 
     private WindowManager wm;
     private KeyguardManager km;
-    private RippleView circle;
+    private RingView circle;
     private WindowManager.LayoutParams lp;
     private boolean attached = false;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -95,7 +95,7 @@ public class FodA11y extends AccessibilityService {
         int permille = getInt("fod_brightness_permille", 0);
 
         if (circle == null) {
-            circle = new RippleView(this);
+            circle = new RingView(this);
             lp = new WindowManager.LayoutParams(
                     size, size,
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -149,16 +149,14 @@ public class FodA11y extends AccessibilityService {
         super.onDestroy();
     }
 
-    /** 水波样式：三层同心圆 + 中心亮点 */
-    static class RippleView extends View {
-        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** 单个大圆环，内部全透明 */
+    static class RingView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        RippleView(Context c) {
+        RingView(Context c) {
             super(c);
             setLayerType(LAYER_TYPE_HARDWARE, null);
-            stroke.setStyle(Paint.Style.STROKE);
-            fill.setStyle(Paint.Style.FILL);
+            paint.setStyle(Paint.Style.STROKE);
         }
 
         @Override
@@ -166,20 +164,13 @@ public class FodA11y extends AccessibilityService {
             float c = getWidth() / 2f;
             float r = Math.min(getWidth(), getHeight()) / 2f;
 
-            stroke.setStrokeWidth(r * 0.055f);
-            stroke.setColor(0xFFE9EFF8);
-            canvas.drawCircle(c, c, r * 0.86f, stroke);
+            paint.setColor(0x40FFFFFF);
+            paint.setStrokeWidth(r * 0.18f);
+            canvas.drawCircle(c, c, r * 0.84f, paint);
 
-            stroke.setStrokeWidth(r * 0.045f);
-            stroke.setColor(0xE6E9EFF8);
-            canvas.drawCircle(c, c, r * 0.63f, stroke);
-
-            stroke.setStrokeWidth(r * 0.038f);
-            stroke.setColor(0xB3E9EFF8);
-            canvas.drawCircle(c, c, r * 0.43f, stroke);
-
-            fill.setColor(0xFFE9EFF8);
-            canvas.drawCircle(c, c, r * 0.14f, fill);
+            paint.setColor(0xFFF2F6FD);
+            paint.setStrokeWidth(r * 0.075f);
+            canvas.drawCircle(c, c, r * 0.84f, paint);
         }
     }
 }
