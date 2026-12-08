@@ -1,0 +1,24 @@
++ set -e
++ BT=/home/runner/android-sdk/build-tools/35.0.0
++ AJ=/home/runner/android-sdk/platforms/android-35/android.jar
++ rm -rf build/pad
++ mkdir -p build/pad
++ /home/runner/android-sdk/build-tools/35.0.0/aapt2 compile --dir sysuipad/res -o build/pad/res.zip
++ /home/runner/android-sdk/build-tools/35.0.0/aapt2 link -o build/pad/base.apk -I /home/runner/android-sdk/platforms/android-35/android.jar --manifest sysuipad/AndroidManifest.xml build/pad/res.zip
++ /home/runner/android-sdk/build-tools/35.0.0/zipalign -f 4 build/pad/base.apk build/pad/aligned.apk
++ keytool -genkeypair -keystore build/pad/ks.jks -storepass android -keypass android -alias avium -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Avium
+Generating 2048-bit RSA key pair and self-signed certificate (SHA384withRSA) with a validity of 10,000 days
+	for: CN=Avium
++ /home/runner/android-sdk/build-tools/35.0.0/apksigner sign --ks build/pad/ks.jks --ks-pass pass:android --key-pass pass:android --out build/pad/AviumSysuiPad.apk build/pad/aligned.apk
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/home/runner/android-sdk/build-tools/35.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
++ /home/runner/android-sdk/build-tools/35.0.0/aapt2 dump resources build/pad/AviumSysuiPad.apk
++ grep -A3 status_bar_padding_start
++ head -6
+    resource 0x7f010000 dimen/status_bar_padding_start
+      () 20.000000dp
++ ls -l build/pad/AviumSysuiPad.apk
+-rw-r--r-- 1 runner runner 8532 Dec  8 14:19 build/pad/AviumSysuiPad.apk
