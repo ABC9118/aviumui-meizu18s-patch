@@ -6,8 +6,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -20,7 +18,7 @@ public class FodA11y extends AccessibilityService {
 
     private WindowManager wm;
     private KeyguardManager km;
-    private CircleView circle;
+    private RippleView circle;
     private WindowManager.LayoutParams lp;
     private boolean attached = false;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -97,7 +95,7 @@ public class FodA11y extends AccessibilityService {
         int permille = getInt("fod_brightness_permille", 0);
 
         if (circle == null) {
-            circle = new CircleView(this);
+            circle = new RippleView(this);
             lp = new WindowManager.LayoutParams(
                     size, size,
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -151,27 +149,37 @@ public class FodA11y extends AccessibilityService {
         super.onDestroy();
     }
 
-    static class CircleView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** 水波样式：三层同心圆 + 中心亮点 */
+    static class RippleView extends View {
+        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        CircleView(Context c) {
+        RippleView(Context c) {
             super(c);
             setLayerType(LAYER_TYPE_HARDWARE, null);
-        }
-
-        @Override
-        protected void onSizeChanged(int w, int hh, int ow, int oh) {
-            float r = Math.min(w, hh) / 2f;
-            paint.setShader(new RadialGradient(w / 2f, hh / 2f, r,
-                    new int[]{0x00FFFFFF, 0x00FFFFFF, 0xFFFFFFFF, 0xCCFFFFFF, 0x00FFFFFF},
-                    new float[]{0f, 0.58f, 0.78f, 0.90f, 1f},
-                    Shader.TileMode.CLAMP));
+            stroke.setStyle(Paint.Style.STROKE);
+            fill.setStyle(Paint.Style.FILL);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            canvas.drawCircle(getWidth() / 2f, getHeight() / 2f,
-                    Math.min(getWidth(), getHeight()) / 2f, paint);
+            float c = getWidth() / 2f;
+            float r = Math.min(getWidth(), getHeight()) / 2f;
+
+            stroke.setStrokeWidth(r * 0.055f);
+            stroke.setColor(0xFFE9EFF8);
+            canvas.drawCircle(c, c, r * 0.86f, stroke);
+
+            stroke.setStrokeWidth(r * 0.045f);
+            stroke.setColor(0xE6E9EFF8);
+            canvas.drawCircle(c, c, r * 0.63f, stroke);
+
+            stroke.setStrokeWidth(r * 0.038f);
+            stroke.setColor(0xB3E9EFF8);
+            canvas.drawCircle(c, c, r * 0.43f, stroke);
+
+            fill.setColor(0xFFE9EFF8);
+            canvas.drawCircle(c, c, r * 0.14f, fill);
         }
     }
 }
