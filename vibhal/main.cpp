@@ -1,6 +1,6 @@
-// Avium vibhal v4.1: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
-// v4: async playback + completion callbacks, composite primitives (gesture nav haptics),
-//     one write per pulse, cached node fds, tunable via /data/adb/vibhal/config.
+// Avium vibhal v4.2: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
+// v4.2: watchdog re-asserts the service name (the QC HAL can steal it),
+//       async callbacks + composite primitives, one write per pulse.
 
 #include <aidl/android/hardware/vibrator/BnVibrator.h>
 #include <android/binder_ibinder.h>
@@ -426,6 +426,16 @@ int main(int argc, char** argv) {
         return 1;
     }
     LOGI("registered %s", instance.c_str());
+
+    // The Qualcomm HAL restarts and can take the name over; keep re-asserting it.
+    std::thread([addService, vib, instance]() {
+        while (true) {
+            usleep(1500 * 1000);
+            binder_status_t st = addService(vib->asBinder().get(), instance.c_str());
+            if (st == STATUS_OK) LOGI("re-registered %s", instance.c_str());
+        }
+    }).detach();
+
     joinPool();
     return 0;
 }
