@@ -1,4 +1,4 @@
-// Avium vibhal v4: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
+// Avium vibhal v4.1: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
 // v4: async playback + completion callbacks, composite primitives (gesture nav haptics),
 //     one write per pulse, cached node fds, tunable via /data/adb/vibhal/config.
 
@@ -153,16 +153,19 @@ int strengthScale(int strength) {
     }
 }
 
+// CompositePrimitive: 0 NOOP, 1 CLICK, 2 THUD, 3 SPIN, 4 QUICK_RISE,
+//                     5 SLOW_RISE, 6 QUICK_FALL, 7 LIGHT_TICK, 8 LOW_TICK
 int primitiveMs(int primitive) {
     switch (primitive) {
-        case 0: return 12;
-        case 1: return 20;
-        case 2: return 30;
-        case 3: return 60;
-        case 4: return 90;
-        case 5: return 40;
-        case 6: return 8;
-        case 7: return 12;
+        case 0: return 0;
+        case 1: return 12;
+        case 2: return 20;
+        case 3: return 30;
+        case 4: return 60;
+        case 5: return 90;
+        case 6: return 40;
+        case 7: return 8;
+        case 8: return 12;
         default: return 12;
     }
 }
@@ -251,7 +254,7 @@ class Vib : public BnVibrator {
 
     ScopedAStatus getSupportedPrimitives(std::vector<CompositePrimitive>* _out) override {
         _out->clear();
-        for (int i = 0; i <= 7; ++i) _out->push_back(static_cast<CompositePrimitive>(i));
+        for (int i = 1; i <= 8; ++i) _out->push_back(static_cast<CompositePrimitive>(i));
         return ScopedAStatus::ok();
     }
 
@@ -280,9 +283,11 @@ class Vib : public BnVibrator {
                 int amp = static_cast<int>(baseGain * step.scale);
                 if (amp < 16) amp = 16;
                 if (amp > 255) amp = 255;
-                if (step.delay > 0) usleep(step.delay * 1000);
-                pulse(ms, amp);
-                usleep(ms * 1000);
+                if (step.delayMs > 0) usleep(step.delayMs * 1000);
+                if (ms > 0) {
+                    pulse(ms, amp);
+                    usleep(ms * 1000);
+                }
             }
             if (callback) callback->onComplete();
         }).detach();
