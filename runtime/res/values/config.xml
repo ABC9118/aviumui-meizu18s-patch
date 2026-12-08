@@ -36,4 +36,5 @@
     <integer name="config_autoBrightnessLightSensorRate">100</integer>
     <integer name="config_autoBrightnessInitialLightSensorRate">100</integer>
     <bool name="config_automatic_brightness_available">true</bool>
+    <bool name="config_allowNormalBrightnessForDozePolicy">true</bool>
 </resources>
