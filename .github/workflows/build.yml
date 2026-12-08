@@ -122,3 +122,15 @@ jobs:
           path: |
             vibhal-arm64
             vibhal/takeover.sh
+      - name: Publish vibhal release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vibhal-${{ github.run_number }}
+          name: Vibhal ${{ github.run_number }}
+          body: |
+            Avium vibhal：魅族 18s (aw8697) 用的 AIDL v2 振动 HAL
+            - vibhal-arm64：arm64 二进制，支持 --pulse N 自测
+            - takeover.sh：停用高通 HAL 并拉起本 HAL 的脚本
+          files: |
+            vibhal-arm64
+            vibhal/takeover.sh
