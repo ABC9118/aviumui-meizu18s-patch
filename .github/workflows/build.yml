@@ -1,26 +1,21 @@
 name: build
-
 on:
   push:
     branches: [ "**" ]
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Set up Android SDK
         run: |
           set -eux
@@ -32,62 +27,55 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0"
           echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-
-      - name: Compile overlay resources
+      - name: Build APKs
         run: |
           set -eux
           BT="$ANDROID_HOME/build-tools/35.0.0"
           mkdir -p build
-          "$BT/aapt2" compile --dir overlay/res -o build/res.zip
-
-      - name: Link overlay APK
-        run: |
-          set -eux
-          BT="$ANDROID_HOME/build-tools/35.0.0"
-          "$BT/aapt2" link \
-            -o build/overlay-unsigned.apk \
-            -I "$ANDROID_HOME/platforms/android-35/android.jar" \
-            --manifest overlay/AndroidManifest.xml \
-            build/res.zip
-
-      - name: Sign overlay APK
-        run: |
-          set -eux
-          BT="$ANDROID_HOME/build-tools/35.0.0"
           keytool -genkeypair -keystore build/ks.jks -storepass android -keypass android \
             -alias avium -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AviumFix"
-          "$BT/zipalign" -f 4 build/overlay-unsigned.apk build/overlay-aligned.apk
-          "$BT/apksigner" sign --ks build/ks.jks --ks-pass pass:android --key-pass pass:android \
-            --out build/AviumBrightnessOverlay.apk build/overlay-aligned.apk
-
-      - name: Package Magisk module
+          build_one() {
+            src="$1"; out="$2"
+            "$BT/aapt2" compile --dir "$src/res" -o "build/$out.res.zip"
+            "$BT/aapt2" link -o "build/$out-unsigned.apk" \
+              -I "$ANDROID_HOME/platforms/android-35/android.jar" \
+              --manifest "$src/AndroidManifest.xml" "build/$out.res.zip"
+            "$BT/zipalign" -f 4 "build/$out-unsigned.apk" "build/$out-aligned.apk"
+            "$BT/apksigner" sign --ks build/ks.jks --ks-pass pass:android --key-pass pass:android \
+              --out "build/$out.apk" "build/$out-aligned.apk"
+          }
+          build_one overlay AviumBrightnessOverlay
+          build_one runtime AviumBrightnessRuntime
+          build_one diag/levels DiagLevels
+          build_one diag/bool DiagBool
+      - name: Package module
         run: |
           set -eux
           rm -rf out
           mkdir -p out/system/product/overlay
           cp module/module.prop out/module.prop
-          cp module/service.sh out/service.sh
-          chmod 0755 out/service.sh
+          cp module/service.sh module/post-fs-data.sh out/
+          chmod 0755 out/module.prop out/service.sh out/post-fs-data.sh
           cp build/AviumBrightnessOverlay.apk out/system/product/overlay/
           ( cd out && zip -r9 "../AviumUI-BrightnessFix-${GITHUB_RUN_NUMBER}.zip" . )
-
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: brightness-fix
           path: |
-            build/AviumBrightnessOverlay.apk
+            build/*.apk
             AviumUI-BrightnessFix-*.zip
-
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Brightness Fix v1.0.${{ github.run_number }}
+          tag_name: v1.1.${{ github.run_number }}
+          name: Brightness Fix v1.1.${{ github.run_number }}
           body: |
-            AviumUI (Android 16) 自动亮度修复
-            - 补 framework 自动亮度曲线 config_autoBrightnessLevels / LcdBacklightValues
-            - 静态 RRO，部署到 /system/product/overlay
+            AviumUI GSI (Android 16 QPR2) 自动亮度修复
+            - 覆盖 framework 自动亮度曲线 + config_automatic_brightness_available
+            - AviumBrightnessOverlay.apk：静态 RRO，放 /system/product/overlay
+            - AviumBrightnessRuntime.apk：非静态 RRO，可 pm install 后用 cmd overlay enable 现场验证
+            - DiagLevels.apk / DiagBool.apk：单项资源诊断
           files: |
-            build/AviumBrightnessOverlay.apk
+            build/*.apk
             AviumUI-BrightnessFix-*.zip
