@@ -1,0 +1,74 @@
++ set -e
++ bash vibhal/build.sh /home/runner/android-sdk
++ AH=/home/runner/android-sdk
++ NDK=/home/runner/android-sdk/ndk/27.0.12077973
++ AIDL=/home/runner/android-sdk/build-tools/35.0.0/aidl
++ SRC=aidl_src
++ BASE=https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator
++ mkdir -p aidl_src/android/hardware/vibrator
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/IVibrator.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/Effect.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/EffectStrength.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/CompositeEffect.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/CompositePrimitive.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/PrimitivePwle.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/ActivePwle.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/Braking.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/BrakingPwle.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ base64 -d
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/IVibratorCallback.aidl?format=TEXT'
++ mkdir -p gen
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/ActivePwle.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/Braking.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/BrakingPwle.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/CompositeEffect.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/CompositePrimitive.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/Effect.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/EffectStrength.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/IVibrator.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/IVibratorCallback.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/PrimitivePwle.aidl
++ '[' '!' -f binder_native/libs/binder/ndk/include/android/binder_manager.h ']'
++ git clone --depth 1 --filter=blob:none --sparse https://android.googlesource.com/platform/frameworks/native binder_native
+Cloning into 'binder_native'...
++ cd binder_native
++ git sparse-checkout set libs/binder/ndk/include
++ ls binder_native/libs/binder/ndk/include/android
++ head -30
+ls: cannot access 'binder_native/libs/binder/ndk/include/android': No such file or directory
++ CXX=/home/runner/android-sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++
+++ find gen -name '*.cpp'
++ /home/runner/android-sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++ -std=c++17 -O2 -fPIE -pie -DNDEBUG -static-libstdc++ -Ibinder_native/libs/binder/ndk/include -I gen -I aidl_src vibhal/main.cpp gen/android/hardware/vibrator/PrimitivePwle.cpp gen/android/hardware/vibrator/BrakingPwle.cpp gen/android/hardware/vibrator/Effect.cpp gen/android/hardware/vibrator/ActivePwle.cpp gen/android/hardware/vibrator/CompositePrimitive.cpp gen/android/hardware/vibrator/EffectStrength.cpp gen/android/hardware/vibrator/Braking.cpp gen/android/hardware/vibrator/IVibratorCallback.cpp gen/android/hardware/vibrator/CompositeEffect.cpp gen/android/hardware/vibrator/IVibrator.cpp -lbinder_ndk -llog -o vibhal-arm64
+vibhal/main.cpp:5:10: fatal error: 'android/binder_manager.h' file not found
+    5 | #include <android/binder_manager.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
