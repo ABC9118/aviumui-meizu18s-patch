@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 原值 3dp；加大后状态栏左侧内容（时钟）右移，避开物理圆角 -->
+    <dimen name="status_bar_padding_start">20dp</dimen>
+</resources>
