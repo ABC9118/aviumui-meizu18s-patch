@@ -20,11 +20,10 @@ done
 # NDK does not ship libbinder_ndk headers; pull them from AOSP (official source)
 BINDER_BASE="https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include/android"
 mkdir -p binder_inc/android
-curl -sSL "$BINDER_BASE/?format=JSON" | sed '1d' > binder_list.json
-for h in $(sed -E 's/.*"name"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/' binder_list.json | tr -d ',' | grep '\.h$'); do
-    curl -sSL "$BINDER_BASE/$h?format=TEXT" | base64 -d > "binder_inc/android/$h"
+for h in binder_auto_utils binder_enums binder_ibinder binder_ibinder_platform binder_interface_utils binder_manager binder_parcel binder_parcel_platform binder_parcel_utils binder_process binder_rpc binder_rpc_platform binder_status binder_to_string binder_shell; do
+    curl -fsSL "$BINDER_BASE/$h.h?format=TEXT" 2>/dev/null | base64 -d > "binder_inc/android/$h.h" || echo "SKIP $h.h"
 done
-ls binder_inc/android
+wc -c binder_inc/android/*.h
 
 CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
 "$CXX" -std=c++17 -O2 -fPIE -pie -DNDEBUG -static-libstdc++ \
