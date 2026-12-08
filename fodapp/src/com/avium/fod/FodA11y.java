@@ -58,9 +58,8 @@ public class FodA11y extends AccessibilityService {
 
     private void update() {
         boolean force = getInt("fod_force", 0) == 1;
-        boolean screenOff = pm != null && !pm.isInteractive();
         boolean locked = km != null && km.isKeyguardLocked();
-        boolean want = force || (screenOff && locked);
+        boolean want = force || locked;
 
         if (want && !attached) {
             attach();
@@ -73,7 +72,7 @@ public class FodA11y extends AccessibilityService {
         int cx = getInt("fod_x", 540);
         int cy = getInt("fod_y", 1864);
         int size = getInt("fod_size", 190);
-        int permille = getInt("fod_brightness_permille", 255);
+        int permille = getInt("fod_brightness_permille", 0);
         float b = permille <= 0
                 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                 : Math.min(1.0f, permille / 255.0f);
@@ -98,7 +97,7 @@ public class FodA11y extends AccessibilityService {
         int cx = getInt("fod_x", 540);
         int cy = getInt("fod_y", 1864);
         int size = getInt("fod_size", 190);
-        int permille = getInt("fod_brightness_permille", 255);
+        int permille = getInt("fod_brightness_permille", 0);
 
         if (circle == null) {
             circle = new CircleView(this);
