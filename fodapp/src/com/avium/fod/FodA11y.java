@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -29,8 +30,10 @@ public class FodA11y extends AccessibilityService {
     private static final int BASE_DENSITY = 480;
 
     private static final long TICK_MS = 100;
-    private static final long GUARD_MS = 2000;
-    private static final long GUARD_RETRY_MS = 30000;
+    /** 启动或分辨率切换后，等系统稳定一下再检查 */
+    private static final long SETTLE_MS = 800;
+    /** 失败后的单次重试间隔 */
+    private static final long RETRY_MS = 20000;
 
     private WindowManager wm;
     private KeyguardManager km;
@@ -42,7 +45,6 @@ public class FodA11y extends AccessibilityService {
 
     /** 已经确认生效的密度，避免重复执行 wm density */
     private volatile int appliedDensity = -1;
-    private volatile long guardRetryAt = 0;
 
     private BroadcastReceiver screenReceiver;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -81,8 +83,42 @@ public class FodA11y extends AccessibilityService {
 
         h.removeCallbacksAndMessages(null);
         h.postDelayed(tick, TICK_MS);
-        h.postDelayed(guard, GUARD_MS);
+        // 开机 / 服务启动时自检一次
+        scheduleCheck(0);
     }
+
+    /** 分辨率（屏幕尺寸）变化时系统会回调这里，就在这里检查一次 */
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        scheduleCheck(SETTLE_MS);
+        try {
+            update();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void scheduleCheck(long delay) {
+        h.removeCallbacks(check);
+        h.postDelayed(check, delay);
+    }
+
+    private final Runnable check = new Runnable() {
+        @Override
+        public void run() {
+            boolean ok = false;
+            try {
+                ok = syncDensity();
+            } catch (Throwable t) {
+                Log.w(TAG, "density check failed", t);
+            }
+            if (!ok) {
+                // 没成功（例如 root 还没授权）只重试一次
+                h.removeCallbacks(this);
+                h.postDelayed(this, RETRY_MS);
+            }
+        }
+    };
 
     private int getInt(String key, int def) {
         try {
@@ -118,18 +154,6 @@ public class FodA11y extends AccessibilityService {
 
     // ---------- 分辨率联动：密度 ----------
 
-    private final Runnable guard = new Runnable() {
-        @Override
-        public void run() {
-            try {
-                syncDensity();
-            } catch (Throwable t) {
-                Log.w(TAG, "guard failed", t);
-            }
-            h.postDelayed(this, GUARD_MS);
-        }
-    };
-
     private static boolean densityOk(int forced, int target) {
         if (target == BASE_DENSITY) {
             return forced == -1 || forced == BASE_DENSITY;
@@ -145,32 +169,29 @@ public class FodA11y extends AccessibilityService {
         }
     }
 
-    private void syncDensity() {
+    /** 返回 true 表示当前分辨率对应的密度已经正确（或不需要改） */
+    private boolean syncDensity() {
         if (getInt("fod_density_guard", 1) == 0) {
-            return;
+            return true;
         }
         int w = screenWidth();
         int target = Math.round(BASE_DENSITY * (float) w / BASE_WIDTH);
         if (target == appliedDensity) {
-            return;
-        }
-        if (System.currentTimeMillis() < guardRetryAt) {
-            return;
+            return true;
         }
         if (densityOk(forcedDensity(), target)) {
             appliedDensity = target;
-            return;
+            return true;
         }
         String cmd = target == BASE_DENSITY ? "wm density reset" : "wm density " + target;
-        boolean ran = runRoot(cmd);
+        runRoot(cmd);
         if (densityOk(forcedDensity(), target)) {
             appliedDensity = target;
             Log.i(TAG, "density -> " + target + " (width=" + w + ")");
-        } else {
-            guardRetryAt = System.currentTimeMillis() + GUARD_RETRY_MS;
-            Log.w(TAG, "density set failed target=" + target + " forced=" + forcedDensity()
-                    + " ran=" + ran);
+            return true;
         }
+        Log.w(TAG, "density set failed target=" + target + " forced=" + forcedDensity());
+        return false;
     }
 
     private boolean runRoot(String cmd) {
