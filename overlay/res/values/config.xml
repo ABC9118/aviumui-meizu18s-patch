@@ -39,6 +39,9 @@
     <integer name="config_autoBrightnessLightSensorRate">100</integer>
     <integer name="config_autoBrightnessInitialLightSensorRate">100</integer>
     <bool name="config_automatic_brightness_available">true</bool>
-    <!-- v1.4 AOD：允许 doze 走正常亮度策略，修复息屏显示亮度为 0 导致几乎不可见 -->
-    <bool name="config_allowNormalBrightnessForDozePolicy">true</bool>
+
+    <!-- v1.5 AOD：GSI 原始值为 0.0，导致息屏显示（含指纹亮圈）几乎不可见 -->
+    <item name="config_screenBrightnessDozeFloat" format="float" type="dimen">0.15</item>
+    <!-- AOD 自动亮度缩放，避免光感把 doze 亮度抹到 0 -->
+    <item name="config_screenAutoBrightnessDozeScaleFactor" format="float" type="fraction">1.0</item>
 </resources>
