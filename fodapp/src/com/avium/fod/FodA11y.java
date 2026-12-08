@@ -25,7 +25,6 @@ public class FodA11y extends AccessibilityService {
     private WindowManager.LayoutParams lp;
     private boolean attached = false;
 
-    /** 收到解锁事件后置 false，直到下一次灭屏才重新置 true */
     private volatile boolean armed = true;
 
     private BroadcastReceiver screenReceiver;
@@ -46,6 +45,7 @@ public class FodA11y extends AccessibilityService {
                     detach();
                 } else if (Intent.ACTION_SCREEN_OFF.equals(a)) {
                     armed = true;
+                    detach();
                 }
                 try {
                     update();
@@ -63,7 +63,7 @@ public class FodA11y extends AccessibilityService {
         }
 
         h.removeCallbacksAndMessages(null);
-        h.postDelayed(tick, 150);
+        h.postDelayed(tick, 100);
     }
 
     private int getInt(String key, int def) {
@@ -81,19 +81,34 @@ public class FodA11y extends AccessibilityService {
                 update();
             } catch (Throwable ignored) {
             }
-            h.postDelayed(this, 150);
+            h.postDelayed(this, 100);
         }
     };
 
     private void update() {
         boolean force = getInt("fod_force", 0) == 1;
-        boolean locked = km != null && km.isKeyguardLocked();
-        boolean want = force || (armed && locked);
 
+        boolean locked = false;
+        if (km != null) {
+            boolean secure = false;
+            try {
+                secure = km.isDeviceSecure();
+            } catch (Throwable ignored) {
+            }
+            boolean deviceLocked = true;
+            try {
+                deviceLocked = km.isDeviceLocked();
+            } catch (Throwable ignored) {
+            }
+            locked = km.isKeyguardLocked() && (secure ? deviceLocked : true);
+        }
+
+        boolean want = force || (armed && locked);
+        if (!want && attached) {
+            detach();
+        }
         if (want && !attached) {
             attach();
-        } else if (!want && attached) {
-            detach();
         }
         if (!attached) {
             return;
@@ -158,7 +173,7 @@ public class FodA11y extends AccessibilityService {
 
     private void detach() {
         try {
-            wm.removeView(circle);
+            wm.removeViewImmediate(circle);
         } catch (Throwable ignored) {
         }
         attached = false;
