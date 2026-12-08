@@ -18,15 +18,17 @@ for f in "$SRC"/android/hardware/vibrator/*.aidl; do
 done
 
 # NDK does not ship libbinder_ndk headers; pull them from AOSP (official source)
-if [ ! -f binder_native/libs/binder/ndk/include/android/binder_manager.h ]; then
-    git clone --depth 1 --filter=blob:none --sparse https://android.googlesource.com/platform/frameworks/native binder_native
-    ( cd binder_native && git sparse-checkout set libs/binder/ndk/include )
-fi
-ls binder_native/libs/binder/ndk/include/android | head -30
+BINDER_BASE="https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include/android"
+mkdir -p binder_inc/android
+curl -sSL "$BINDER_BASE/?format=JSON" | sed '1d' > binder_list.json
+for h in $(sed -E 's/.*"name"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/' binder_list.json | tr -d ',' | grep '\.h$'); do
+    curl -sSL "$BINDER_BASE/$h?format=TEXT" | base64 -d > "binder_inc/android/$h"
+done
+ls binder_inc/android
 
 CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
 "$CXX" -std=c++17 -O2 -fPIE -pie -DNDEBUG -static-libstdc++ \
-    -Ibinder_native/libs/binder/ndk/include \
+    -Ibinder_inc \
     -I gen -I "$SRC" \
     vibhal/main.cpp $(find gen -name '*.cpp') \
     -lbinder_ndk -llog -o vibhal-arm64
