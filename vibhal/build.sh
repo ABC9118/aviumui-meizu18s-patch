@@ -20,8 +20,13 @@ done
 # NDK does not ship libbinder_ndk headers; pull them from AOSP (official source)
 BINDER_BASE="https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include/android"
 mkdir -p binder_inc/android
-for h in binder_auto_utils binder_enums binder_ibinder binder_ibinder_platform binder_interface_utils binder_manager binder_parcel binder_parcel_platform binder_parcel_utils binder_process binder_rpc binder_rpc_platform binder_status binder_to_string binder_shell; do
-    curl -fsSL "$BINDER_BASE/$h.h?format=TEXT" 2>/dev/null | base64 -d > "binder_inc/android/$h.h" || echo "SKIP $h.h"
+curl -sSL "$BINDER_BASE/?format=JSON" > binder_list.json || true
+head -c 300 binder_list.json || true
+echo
+LIST=$(tr '}' '\n' < binder_list.json | grep -o '"name"[[:space:]]*:[[:space:]]*"[^"]*\.h"' | sed -E 's/.*"([^"]*)"$/\1/' | sort -u)
+echo "LIST=$LIST"
+for h in $LIST; do
+    curl -fsSL "$BINDER_BASE/$h?format=TEXT" 2>/dev/null | base64 -d > "binder_inc/android/$h" || echo "SKIP $h"
 done
 wc -c binder_inc/android/*.h
 
