@@ -12,12 +12,25 @@ import android.graphics.PixelFormat;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 
+import java.util.concurrent.TimeUnit;
+
 public class FodA11y extends AccessibilityService {
+
+    private static final String TAG = "AviumFod";
+
+    /** 设置里的 fod_x / fod_y / fod_size 都以这块屏的 1080p 为基准，实际使用时按宽度等比缩放 */
+    private static final int BASE_WIDTH = 1080;
+    private static final int BASE_DENSITY = 480;
+
+    private static final long TICK_MS = 100;
+    private static final long GUARD_MS = 2000;
+    private static final long GUARD_RETRY_MS = 30000;
 
     private WindowManager wm;
     private KeyguardManager km;
@@ -26,6 +39,10 @@ public class FodA11y extends AccessibilityService {
     private boolean attached = false;
 
     private volatile boolean armed = true;
+
+    /** 已经确认生效的密度，避免重复执行 wm density */
+    private volatile int appliedDensity = -1;
+    private volatile long guardRetryAt = 0;
 
     private BroadcastReceiver screenReceiver;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -63,7 +80,8 @@ public class FodA11y extends AccessibilityService {
         }
 
         h.removeCallbacksAndMessages(null);
-        h.postDelayed(tick, 100);
+        h.postDelayed(tick, TICK_MS);
+        h.postDelayed(guard, GUARD_MS);
     }
 
     private int getInt(String key, int def) {
@@ -74,6 +92,19 @@ public class FodA11y extends AccessibilityService {
         }
     }
 
+    private int screenWidth() {
+        try {
+            int w = getResources().getDisplayMetrics().widthPixels;
+            return w > 0 ? w : BASE_WIDTH;
+        } catch (Throwable t) {
+            return BASE_WIDTH;
+        }
+    }
+
+    private float uiScale() {
+        return screenWidth() / (float) BASE_WIDTH;
+    }
+
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
@@ -81,9 +112,95 @@ public class FodA11y extends AccessibilityService {
                 update();
             } catch (Throwable ignored) {
             }
-            h.postDelayed(this, 100);
+            h.postDelayed(this, TICK_MS);
         }
     };
+
+    // ---------- 分辨率联动：密度 ----------
+
+    private final Runnable guard = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                syncDensity();
+            } catch (Throwable t) {
+                Log.w(TAG, "guard failed", t);
+            }
+            h.postDelayed(this, GUARD_MS);
+        }
+    };
+
+    private static boolean densityOk(int forced, int target) {
+        if (target == BASE_DENSITY) {
+            return forced == -1 || forced == BASE_DENSITY;
+        }
+        return forced == target;
+    }
+
+    private int forcedDensity() {
+        try {
+            return Settings.Secure.getInt(getContentResolver(), "display_density_forced", -1);
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    private void syncDensity() {
+        if (getInt("fod_density_guard", 1) == 0) {
+            return;
+        }
+        int w = screenWidth();
+        int target = Math.round(BASE_DENSITY * (float) w / BASE_WIDTH);
+        if (target == appliedDensity) {
+            return;
+        }
+        if (System.currentTimeMillis() < guardRetryAt) {
+            return;
+        }
+        if (densityOk(forcedDensity(), target)) {
+            appliedDensity = target;
+            return;
+        }
+        String cmd = target == BASE_DENSITY ? "wm density reset" : "wm density " + target;
+        boolean ran = runRoot(cmd);
+        if (densityOk(forcedDensity(), target)) {
+            appliedDensity = target;
+            Log.i(TAG, "density -> " + target + " (width=" + w + ")");
+        } else {
+            guardRetryAt = System.currentTimeMillis() + GUARD_RETRY_MS;
+            Log.w(TAG, "density set failed target=" + target + " forced=" + forcedDensity()
+                    + " ran=" + ran);
+        }
+    }
+
+    private boolean runRoot(String cmd) {
+        Process p = null;
+        try {
+            p = Runtime.getRuntime().exec(new String[]{"/system/bin/sh", "-c", "su -c '" + cmd + "'"});
+            boolean done = p.waitFor(10, TimeUnit.SECONDS);
+            int rc = done ? p.exitValue() : -1;
+            if (!done) {
+                try {
+                    p.destroy();
+                } catch (Throwable ignored) {
+                }
+            }
+            return rc == 0;
+        } catch (Throwable t) {
+            Log.w(TAG, "root exec failed: " + cmd, t);
+            return false;
+        } finally {
+            if (p != null) {
+                try {
+                    p.getInputStream().close();
+                    p.getErrorStream().close();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
+    // ---------- 亮圈 ----------
 
     private void update() {
         boolean force = getInt("fod_force", 0) == 1;
@@ -113,9 +230,10 @@ public class FodA11y extends AccessibilityService {
         if (!attached) {
             return;
         }
-        int cx = getInt("fod_x", 540);
-        int cy = getInt("fod_y", 1864);
-        int size = getInt("fod_size", 190);
+        float s = uiScale();
+        int cx = Math.round(getInt("fod_x", 540) * s);
+        int cy = Math.round(getInt("fod_y", 1864) * s);
+        int size = Math.round(getInt("fod_size", 190) * s);
         int permille = getInt("fod_brightness_permille", 0);
         float b = permille <= 0
                 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -138,9 +256,10 @@ public class FodA11y extends AccessibilityService {
     }
 
     private void attach() {
-        int cx = getInt("fod_x", 540);
-        int cy = getInt("fod_y", 1864);
-        int size = getInt("fod_size", 190);
+        float s = uiScale();
+        int cx = Math.round(getInt("fod_x", 540) * s);
+        int cy = Math.round(getInt("fod_y", 1864) * s);
+        int size = Math.round(getInt("fod_size", 190) * s);
         int permille = getInt("fod_brightness_permille", 0);
 
         if (circle == null) {
