@@ -2,7 +2,10 @@ package com.avium.fod;
 
 import android.accessibilityservice.AccessibilityService;
 import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -21,6 +24,8 @@ public class FodA11y extends AccessibilityService {
     private RingView circle;
     private WindowManager.LayoutParams lp;
     private boolean attached = false;
+    private long suppressUntil = 0L;
+    private BroadcastReceiver screenReceiver;
     private final Handler h = new Handler(Looper.getMainLooper());
 
     @Override
@@ -28,8 +33,32 @@ public class FodA11y extends AccessibilityService {
         super.onServiceConnected();
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+
+        screenReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                String a = intent == null ? "" : intent.getAction();
+                if (Intent.ACTION_USER_PRESENT.equals(a)) {
+                    suppressUntil = System.currentTimeMillis() + 1200L;
+                    detach();
+                }
+                try {
+                    update();
+                } catch (Throwable ignored) {
+                }
+            }
+        };
+        IntentFilter f = new IntentFilter();
+        f.addAction(Intent.ACTION_USER_PRESENT);
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_SCREEN_OFF);
+        try {
+            registerReceiver(screenReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+        } catch (Throwable ignored) {
+        }
+
         h.removeCallbacksAndMessages(null);
-        h.postDelayed(tick, 300);
+        h.postDelayed(tick, 200);
     }
 
     private int getInt(String key, int def) {
@@ -47,14 +76,14 @@ public class FodA11y extends AccessibilityService {
                 update();
             } catch (Throwable ignored) {
             }
-            h.postDelayed(this, 700);
+            h.postDelayed(this, 200);
         }
     };
 
     private void update() {
         boolean force = getInt("fod_force", 0) == 1;
         boolean locked = km != null && km.isKeyguardLocked();
-        boolean want = force || locked;
+        boolean want = force || (locked && System.currentTimeMillis() >= suppressUntil);
 
         if (want && !attached) {
             attach();
@@ -145,6 +174,12 @@ public class FodA11y extends AccessibilityService {
     @Override
     public void onDestroy() {
         detach();
+        try {
+            if (screenReceiver != null) {
+                unregisterReceiver(screenReceiver);
+            }
+        } catch (Throwable ignored) {
+        }
         h.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
