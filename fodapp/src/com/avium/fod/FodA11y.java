@@ -10,7 +10,6 @@ import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -21,7 +20,6 @@ public class FodA11y extends AccessibilityService {
 
     private WindowManager wm;
     private KeyguardManager km;
-    private PowerManager pm;
     private CircleView circle;
     private WindowManager.LayoutParams lp;
     private boolean attached = false;
@@ -32,7 +30,6 @@ public class FodA11y extends AccessibilityService {
         super.onServiceConnected();
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-        pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         h.removeCallbacksAndMessages(null);
         h.postDelayed(tick, 300);
     }
@@ -166,8 +163,8 @@ public class FodA11y extends AccessibilityService {
         protected void onSizeChanged(int w, int hh, int ow, int oh) {
             float r = Math.min(w, hh) / 2f;
             paint.setShader(new RadialGradient(w / 2f, hh / 2f, r,
-                    new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0x99FFFFFF, 0x00FFFFFF},
-                    new float[]{0f, 0.70f, 0.88f, 1f},
+                    new int[]{0x00FFFFFF, 0x00FFFFFF, 0xFFFFFFFF, 0xCCFFFFFF, 0x00FFFFFF},
+                    new float[]{0f, 0.58f, 0.78f, 0.90f, 1f},
                     Shader.TileMode.CLAMP));
         }
 
