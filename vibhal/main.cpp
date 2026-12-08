@@ -1,6 +1,8 @@
-// Avium vibhal v5: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
-// v5: the first pulse of every effect is written inline on the binder thread so no
-//     thread scheduling sits on the tap->buzz critical path.
+// Avium vibhal v6: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
+// v5: first pulse written inline on the binder thread (no thread-spawn latency).
+// v6: runtime knobs for the "tail": fast_complete (do not hold the framework
+//     queue for the pulse duration) and dedupe_ms (drop duplicate ticks).
+//     Also logs every perform() with a monotonic timestamp.
 
 #include <aidl/android/hardware/vibrator/BnVibrator.h>
 #include <android/binder_ibinder.h>
@@ -17,6 +19,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <time.h>
 #include <unistd.h>
 #include <vector>
 
@@ -51,12 +54,23 @@ struct Cfg {
     int gain = 255;
     int vmax = -1;
     int mback = -1;
+    int fastComplete = 0;
+    int dedupeMs = 0;
+    int logPerform = 1;
 } g_cfg;
 
 std::mutex g_ioMtx;
 int g_fdEnable = -1;
 int g_fdGain = -1;
 int g_lastGain = -1;
+std::atomic<int> g_lastEffect{-1};
+std::atomic<long long> g_lastEffectMs{0};
+
+long long nowMs() {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return static_cast<long long>(ts.tv_sec) * 1000 + ts.tv_nsec / 1000000;
+}
 
 void loadConfig() {
     FILE* f = fopen(kCfgPath, "re");
@@ -81,12 +95,16 @@ void loadConfig() {
         else if (k == "gain") g_cfg.gain = val;
         else if (k == "vmax") g_cfg.vmax = val;
         else if (k == "mback") g_cfg.mback = val;
+        else if (k == "fast_complete") g_cfg.fastComplete = val;
+        else if (k == "dedupe_ms") g_cfg.dedupeMs = val;
+        else if (k == "log_perform") g_cfg.logPerform = val;
         else LOGI("unknown config key %s", key);
     }
     fclose(f);
-    LOGI("config: click=%d double=%d/%d tick=%d thud=%d pop=%d heavy=%d texture=%d gain=%d vmax=%d mback=%d",
+    LOGI("config: click=%d double=%d/%d tick=%d thud=%d pop=%d heavy=%d texture=%d gain=%d vmax=%d mback=%d fast_complete=%d dedupe_ms=%d log=%d",
          g_cfg.clickMs, g_cfg.doubleMs, g_cfg.doubleGapMs, g_cfg.tickMs, g_cfg.thudMs, g_cfg.popMs,
-         g_cfg.heavyMs, g_cfg.textureMs, g_cfg.gain, g_cfg.vmax, g_cfg.mback);
+         g_cfg.heavyMs, g_cfg.textureMs, g_cfg.gain, g_cfg.vmax, g_cfg.mback,
+         g_cfg.fastComplete, g_cfg.dedupeMs, g_cfg.logPerform);
 }
 
 int openNode(const char* name) {
@@ -153,8 +171,6 @@ int strengthScale(int strength) {
     }
 }
 
-// CompositePrimitive: 0 NOOP, 1 CLICK, 2 THUD, 3 SPIN, 4 QUICK_RISE,
-//                     5 SLOW_RISE, 6 QUICK_FALL, 7 LIGHT_TICK, 8 LOW_TICK
 int primitiveMs(int primitive) {
     switch (primitive) {
         case 0: return 0;
@@ -168,6 +184,13 @@ int primitiveMs(int primitive) {
         case 8: return 8;
         default: return 8;
     }
+}
+
+bool shouldDrop(int effect, long long t0) {
+    if (g_cfg.dedupeMs <= 0) return false;
+    int prevEffect = g_lastEffect.load();
+    long long prev = g_lastEffectMs.load();
+    return prevEffect == effect && t0 - prev < g_cfg.dedupeMs;
 }
 
 class Vib : public BnVibrator {
@@ -185,12 +208,18 @@ class Vib : public BnVibrator {
 
     ScopedAStatus on(int32_t timeoutMs,
                      const std::shared_ptr<IVibratorCallback>& callback) override {
+        long long t0 = nowMs();
+        if (g_cfg.logPerform) LOGI("on ms=%d t=%lld", timeoutMs, t0);
         pulse(timeoutMs, g_cfg.gain);
         if (callback) {
-            std::thread([timeoutMs, callback]() {
-                usleep(timeoutMs * 1000);
+            if (g_cfg.fastComplete) {
                 callback->onComplete();
-            }).detach();
+            } else {
+                std::thread([timeoutMs, callback]() {
+                    usleep(timeoutMs * 1000);
+                    callback->onComplete();
+                }).detach();
+            }
         }
         return ScopedAStatus::ok();
     }
@@ -199,18 +228,33 @@ class Vib : public BnVibrator {
                           const std::shared_ptr<IVibratorCallback>& callback,
                           int32_t* _out) override {
         int e = static_cast<int>(effect);
+        long long t0 = nowMs();
         Profile p = profileFor(e);
         int total = p.ms * p.repeat + (p.repeat > 1 ? p.gapMs * (p.repeat - 1) : 0);
         *_out = total;
+        if (g_cfg.logPerform) {
+            LOGI("perform effect=%d strength=%d ms=%d t=%lld", e,
+                 static_cast<int>(strength), total, t0);
+        }
+        if (shouldDrop(e, t0)) {
+            if (callback) callback->onComplete();
+            return ScopedAStatus::ok();
+        }
+        g_lastEffect = e;
+        g_lastEffectMs = t0;
         int amp = g_cfg.gain * strengthScale(static_cast<int>(strength)) / 100;
         if (amp < 16) amp = 16;
         pulse(p.ms, amp);
         if (p.repeat <= 1) {
             if (callback) {
-                std::thread([total, callback]() {
-                    usleep(total * 1000);
+                if (g_cfg.fastComplete) {
                     callback->onComplete();
-                }).detach();
+                } else {
+                    std::thread([total, callback]() {
+                        usleep(total * 1000);
+                        callback->onComplete();
+                    }).detach();
+                }
             }
             return ScopedAStatus::ok();
         }
@@ -271,6 +315,8 @@ class Vib : public BnVibrator {
                           const std::shared_ptr<IVibratorCallback>& callback) override {
         std::vector<CompositeEffect> steps = composite;
         int baseGain = g_cfg.gain;
+        long long t0 = nowMs();
+        if (g_cfg.logPerform) LOGI("compose steps=%zu t=%lld", steps.size(), t0);
         if (steps.empty()) {
             pulse(g_cfg.clickMs, baseGain);
             return ScopedAStatus::ok();
