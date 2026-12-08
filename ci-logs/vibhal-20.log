@@ -1,0 +1,171 @@
++ set -e
++ bash vibhal/build.sh /home/runner/android-sdk
++ AH=/home/runner/android-sdk
++ NDK=/home/runner/android-sdk/ndk/27.0.12077973
++ AIDL=/home/runner/android-sdk/build-tools/35.0.0/aidl
++ SRC=aidl_src
++ BASE=https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator
++ mkdir -p aidl_src/android/hardware/vibrator
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/IVibrator.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/Effect.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/EffectStrength.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/CompositeEffect.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ base64 -d
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/CompositePrimitive.aidl?format=TEXT'
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/PrimitivePwle.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ base64 -d
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/ActivePwle.aidl?format=TEXT'
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/Braking.aidl?format=TEXT'
++ base64 -d
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ base64 -d
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/BrakingPwle.aidl?format=TEXT'
++ for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback
++ base64 -d
++ curl -sSL 'https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator/IVibratorCallback.aidl?format=TEXT'
++ mkdir -p gen
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/ActivePwle.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/Braking.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/BrakingPwle.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/CompositeEffect.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/CompositePrimitive.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/Effect.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/EffectStrength.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/IVibrator.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/IVibratorCallback.aidl
++ for f in "$SRC"/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured --stability=vintf -I aidl_src -h gen -o gen aidl_src/android/hardware/vibrator/PrimitivePwle.aidl
++ NB=https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk
++ mkdir -p binder_inc/android
++ fetch_headers include_ndk binder_ibinder.h binder_parcel.h binder_status.h persistable_bundle.h
++ dir=include_ndk
++ shift
++ for h in "$@"
++ base64 -d
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_ndk/android/binder_ibinder.h?format=TEXT'
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_ndk/android/binder_parcel.h?format=TEXT'
++ base64 -d
++ for h in "$@"
++ base64 -d
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_ndk/android/binder_status.h?format=TEXT'
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_ndk/android/persistable_bundle.h?format=TEXT'
++ base64 -d
++ fetch_headers include_platform binder_manager.h binder_process.h binder_parcel_platform.h binder_ibinder_platform.h binder_stability.h binder_shell.h binder_rpc.h binder_libbinder.h
++ dir=include_platform
++ shift
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_platform/android/binder_manager.h?format=TEXT'
++ base64 -d
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_platform/android/binder_process.h?format=TEXT'
++ base64 -d
++ for h in "$@"
++ base64 -d
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_platform/android/binder_parcel_platform.h?format=TEXT'
++ for h in "$@"
++ base64 -d
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_platform/android/binder_ibinder_platform.h?format=TEXT'
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_platform/android/binder_stability.h?format=TEXT'
++ base64 -d
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_platform/android/binder_shell.h?format=TEXT'
++ base64 -d
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_platform/android/binder_rpc.h?format=TEXT'
++ base64 -d
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_platform/android/binder_libbinder.h?format=TEXT'
++ base64 -d
++ fetch_headers include_cpp binder_auto_utils.h binder_enums.h binder_interface_utils.h binder_parcel_utils.h binder_parcelable_utils.h binder_to_string.h persistable_bundle_aidl.h binder_internal_logging.h
++ dir=include_cpp
++ shift
++ for h in "$@"
++ base64 -d
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_cpp/android/binder_auto_utils.h?format=TEXT'
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_cpp/android/binder_enums.h?format=TEXT'
++ base64 -d
++ for h in "$@"
++ base64 -d
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_cpp/android/binder_interface_utils.h?format=TEXT'
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_cpp/android/binder_parcel_utils.h?format=TEXT'
++ base64 -d
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_cpp/android/binder_parcelable_utils.h?format=TEXT'
++ base64 -d
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_cpp/android/binder_to_string.h?format=TEXT'
++ base64 -d
++ for h in "$@"
++ base64 -d
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_cpp/android/persistable_bundle_aidl.h?format=TEXT'
++ for h in "$@"
++ curl -fsSL 'https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include_cpp/android/binder_internal_logging.h?format=TEXT'
++ base64 -d
++ wc -c binder_inc/android/binder_auto_utils.h binder_inc/android/binder_enums.h binder_inc/android/binder_ibinder.h binder_inc/android/binder_ibinder_platform.h binder_inc/android/binder_interface_utils.h binder_inc/android/binder_internal_logging.h binder_inc/android/binder_libbinder.h binder_inc/android/binder_manager.h binder_inc/android/binder_parcel.h binder_inc/android/binder_parcel_platform.h binder_inc/android/binder_parcel_utils.h binder_inc/android/binder_parcelable_utils.h binder_inc/android/binder_process.h binder_inc/android/binder_rpc.h binder_inc/android/binder_shell.h binder_inc/android/binder_stability.h binder_inc/android/binder_status.h binder_inc/android/binder_to_string.h binder_inc/android/persistable_bundle.h binder_inc/android/persistable_bundle_aidl.h
+ 13362 binder_inc/android/binder_auto_utils.h
+  1723 binder_inc/android/binder_enums.h
+ 38882 binder_inc/android/binder_ibinder.h
+  2978 binder_inc/android/binder_ibinder_platform.h
+ 13955 binder_inc/android/binder_interface_utils.h
+  1010 binder_inc/android/binder_internal_logging.h
+  2618 binder_inc/android/binder_libbinder.h
+ 13492 binder_inc/android/binder_manager.h
+ 46332 binder_inc/android/binder_parcel.h
+  1466 binder_inc/android/binder_parcel_platform.h
+ 72077 binder_inc/android/binder_parcel_utils.h
+  5730 binder_inc/android/binder_parcelable_utils.h
+  4958 binder_inc/android/binder_process.h
+ 16494 binder_inc/android/binder_rpc.h
+  1895 binder_inc/android/binder_shell.h
+  4241 binder_inc/android/binder_stability.h
+  9846 binder_inc/android/binder_status.h
+  7773 binder_inc/android/binder_to_string.h
+ 43014 binder_inc/android/persistable_bundle.h
+ 19469 binder_inc/android/persistable_bundle_aidl.h
+321315 total
++ CXX=/home/runner/android-sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++
+++ find gen -name '*.cpp'
++ /home/runner/android-sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++ -std=c++17 -O2 -fPIE -pie -DNDEBUG -static-libstdc++ -Ibinder_inc -I gen -I aidl_src vibhal/main.cpp gen/android/hardware/vibrator/IVibratorCallback.cpp gen/android/hardware/vibrator/Braking.cpp gen/android/hardware/vibrator/ActivePwle.cpp gen/android/hardware/vibrator/BrakingPwle.cpp gen/android/hardware/vibrator/IVibrator.cpp gen/android/hardware/vibrator/CompositeEffect.cpp gen/android/hardware/vibrator/Effect.cpp gen/android/hardware/vibrator/CompositePrimitive.cpp gen/android/hardware/vibrator/EffectStrength.cpp gen/android/hardware/vibrator/PrimitivePwle.cpp -lbinder_ndk -llog -o vibhal-arm64
+ld.lld: error: undefined symbol: ABinderProcess_setThreadPoolMaxThreadCount
+>>> referenced by main.cpp
+>>>               /tmp/main-757759.o:(main)
+
+ld.lld: error: undefined symbol: ABinderProcess_startThreadPool
+>>> referenced by main.cpp
+>>>               /tmp/main-757759.o:(main)
+
+ld.lld: error: undefined symbol: AServiceManager_addService
+>>> referenced by main.cpp
+>>>               /tmp/main-757759.o:(main)
+
+ld.lld: error: undefined symbol: ABinderProcess_joinThreadPool
+>>> referenced by main.cpp
+>>>               /tmp/main-757759.o:(main)
+clang++: error: linker command failed with exit code 1 (use -v to see invocation)
