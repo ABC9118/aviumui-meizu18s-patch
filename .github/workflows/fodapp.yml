@@ -54,7 +54,9 @@ jobs:
             --output build/fod/dex $(find build/fod/classes -name '*.class')
 
           cp build/fod/base.apk build/fod/unsigned.apk
-          ( cd build/fod && zip -q unsigned.apk dex/classes.dex )
+          cp build/fod/dex/classes.dex build/fod/classes.dex
+          ( cd build/fod && zip -q unsigned.apk classes.dex )
+          unzip -l build/fod/unsigned.apk | grep -E "classes.dex|AndroidManifest"
 
           "$BT/zipalign" -f 4 build/fod/unsigned.apk build/fod/aligned.apk
 
