@@ -1,0 +1,58 @@
+name: Build sysui pad overlay
+on:
+  push:
+    paths:
+      - 'sysuipad/**'
+      - '.github/workflows/sysuipad.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sysuipad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Android SDK
+        run: |
+          set -eux
+          ANDROID_HOME="$HOME/android-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -sSLo /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/clt.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+      - name: Build APK
+        run: |
+          set -ux
+          exec > >(tee build.log) 2>&1
+          set -e
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          AJ="$ANDROID_HOME/platforms/android-35/android.jar"
+          rm -rf build/pad
+          mkdir -p build/pad
+          "$BT/aapt2" compile --dir sysuipad/res -o build/pad/res.zip
+          "$BT/aapt2" link -o build/pad/base.apk -I "$AJ" --manifest sysuipad/AndroidManifest.xml build/pad/res.zip
+          "$BT/zipalign" -f 4 build/pad/base.apk build/pad/aligned.apk
+          keytool -genkeypair -keystore build/pad/ks.jks -storepass android -keypass android -alias avium -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Avium"
+          "$BT/apksigner" sign --ks build/pad/ks.jks --ks-pass pass:android --key-pass pass:android --out build/pad/AviumSysuiPad.apk build/pad/aligned.apk
+          "$BT/aapt2" dump resources build/pad/AviumSysuiPad.apk | grep -A3 status_bar_padding_start | head -6 || true
+          ls -l build/pad/AviumSysuiPad.apk
+      - name: Save build log
+        if: always()
+        run: |
+          mkdir -p ci-logs
+          cp build.log "ci-logs/sysuipad-${GITHUB_RUN_NUMBER}.log" || true
+          git config user.name "avium-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add ci-logs
+          git commit -m "ci: sysuipad log ${GITHUB_RUN_NUMBER} [skip ci]" || exit 0
+          git push || true
+      - name: Release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sysuipad-${{ github.run_number }}
+          name: SysUI status bar padding ${{ github.run_number }}
+          files: build/pad/AviumSysuiPad.apk
