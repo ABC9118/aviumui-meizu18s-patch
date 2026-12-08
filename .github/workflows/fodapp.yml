@@ -18,13 +18,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install SDK components
-        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Android SDK
+        run: |
+          set -eux
+          ANDROID_HOME="$HOME/android-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -sSLo /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/clt.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
 
       - name: Build APK
         run: |
+          set -ux
+          exec > >(tee build.log) 2>&1
           set -e
           BT="$ANDROID_HOME/build-tools/35.0.0"
           AJ="$ANDROID_HOME/platforms/android-35/android.jar"
@@ -42,15 +51,13 @@ jobs:
             --output build/fod/dex $(find build/fod/classes -name '*.class')
 
           cp build/fod/base.apk build/fod/unsigned.apk
-          cd build/fod
-          zip -q unsigned.apk dex/classes.dex
-          cd "$GITHUB_WORKSPACE"
+          ( cd build/fod && zip -q unsigned.apk dex/classes.dex )
 
           "$BT/zipalign" -f 4 build/fod/unsigned.apk build/fod/aligned.apk
 
           keytool -genkeypair -keystore build/fod/ks.jks -storepass android \
             -keypass android -alias avium -keyalg RSA -keysize 2048 \
-            -validity 10000 -dname "CN=Avium, O=Avium, C=CN"
+            -validity 10000 -dname "CN=Avium"
 
           "$BT/apksigner" sign --ks build/fod/ks.jks --ks-pass pass:android \
             --key-pass pass:android --out build/fod/AviumFodIcon.apk build/fod/aligned.apk
@@ -59,11 +66,15 @@ jobs:
           ls -l build/fod/AviumFodIcon.apk
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: AviumFodIcon
-          path: build/fod/AviumFodIcon.apk
+          name: fodapp-${{ github.run_number }}
+          path: |
+            build/fod/AviumFodIcon.apk
+            build.log
 
       - name: Release
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: fod-${{ github.run_number }}
