@@ -1,0 +1,8 @@
++ set -e
++ NDK=/home/runner/android-sdk/ndk/27.0.12077973
++ AIDL=/home/runner/android-sdk/build-tools/35.0.0/aidl
++ mkdir -p gen
++ for f in aidl/android/hardware/vibrator/*.aidl
++ /home/runner/android-sdk/build-tools/35.0.0/aidl --lang=ndk --structured -h gen -o gen aidl/android/hardware/vibrator/ActivePwle.aidl
+ERROR: aidl/android/hardware/vibrator/ActivePwle.aidl:36.11-22: directory aidl/ is not found in any of the import paths:
+ - 
