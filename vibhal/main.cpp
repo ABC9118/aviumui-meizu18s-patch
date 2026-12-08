@@ -1,11 +1,6 @@
-// Avium vibhal v3: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
-//
-// Design goals:
-//   * lowest possible latency: one effect = ONE write to
-//     /sys/class/timed_output/vibrator/enable (the value is the play time in ms;
-//     the driver stops itself afterwards), then return immediately.
-//   * no open/close per call: node fds stay open for the process lifetime.
-//   * tunable from /data/adb/vibhal/config without rebuilding.
+// Avium vibhal v4: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
+// v4: async playback + completion callbacks, composite primitives (gesture nav haptics),
+//     one write per pulse, cached node fds, tunable via /data/adb/vibhal/config.
 
 #include <aidl/android/hardware/vibrator/BnVibrator.h>
 #include <android/binder_ibinder.h>
@@ -31,6 +26,7 @@ using aidl::android::hardware::vibrator::CompositeEffect;
 using aidl::android::hardware::vibrator::CompositePrimitive;
 using aidl::android::hardware::vibrator::Effect;
 using aidl::android::hardware::vibrator::EffectStrength;
+using aidl::android::hardware::vibrator::IVibrator;
 using aidl::android::hardware::vibrator::IVibratorCallback;
 using aidl::android::hardware::vibrator::PrimitivePwle;
 using ndk::ScopedAStatus;
@@ -120,7 +116,6 @@ void setGain(int amp) {
     g_lastGain = amp;
 }
 
-// Fire and forget: the driver plays for <ms> and stops on its own.
 void pulse(int ms, int amp) {
     if (ms <= 0) return;
     if (ms > 3000) ms = 3000;
@@ -158,26 +153,33 @@ int strengthScale(int strength) {
     }
 }
 
-void playProfile(int effect, int strength) {
-    Profile p = profileFor(effect);
-    int amp = g_cfg.gain * strengthScale(strength) / 100;
-    if (amp < 16) amp = 16;
-    if (p.repeat <= 1) {
-        pulse(p.ms, amp);
-        return;
+int primitiveMs(int primitive) {
+    switch (primitive) {
+        case 0: return 12;
+        case 1: return 20;
+        case 2: return 30;
+        case 3: return 60;
+        case 4: return 90;
+        case 5: return 40;
+        case 6: return 8;
+        case 7: return 12;
+        default: return 12;
     }
-    std::thread([p, amp]() {
-        for (int i = 0; i < p.repeat; ++i) {
-            pulse(p.ms, amp);
-            if (i + 1 < p.repeat && p.gapMs > 0) usleep(p.gapMs * 1000);
-        }
-    }).detach();
+}
+
+void playProfileBlocking(Profile p, int amp) {
+    for (int i = 0; i < p.repeat; ++i) {
+        pulse(p.ms, amp);
+        usleep(p.ms * 1000);
+        if (i + 1 < p.repeat && p.gapMs > 0) usleep(p.gapMs * 1000);
+    }
 }
 
 class Vib : public BnVibrator {
   public:
     ScopedAStatus getCapabilities(int32_t* _out) override {
-        *_out = 0;
+        *_out = IVibrator::CAP_ON_CALLBACK | IVibrator::CAP_PERFORM_CALLBACK |
+               IVibrator::CAP_AMPLITUDE_CONTROL;
         return ScopedAStatus::ok();
     }
 
@@ -188,19 +190,33 @@ class Vib : public BnVibrator {
 
     ScopedAStatus on(int32_t timeoutMs,
                      const std::shared_ptr<IVibratorCallback>& callback) override {
-        (void)callback;
         pulse(timeoutMs, g_cfg.gain);
+        if (callback) {
+            std::thread([timeoutMs, callback]() {
+                usleep(timeoutMs * 1000);
+                callback->onComplete();
+            }).detach();
+        }
         return ScopedAStatus::ok();
     }
 
     ScopedAStatus perform(Effect effect, EffectStrength strength,
                           const std::shared_ptr<IVibratorCallback>& callback,
                           int32_t* _out) override {
-        (void)callback;
         int e = static_cast<int>(effect);
         Profile p = profileFor(e);
-        *_out = p.ms;
-        playProfile(e, static_cast<int>(strength));
+        int total = p.ms * p.repeat + (p.repeat > 1 ? p.gapMs * (p.repeat - 1) : 0);
+        *_out = total;
+        int amp = g_cfg.gain * strengthScale(static_cast<int>(strength)) / 100;
+        if (amp < 16) amp = 16;
+        if (callback) {
+            std::thread([p, amp, callback]() {
+                playProfileBlocking(p, amp);
+                callback->onComplete();
+            }).detach();
+        } else {
+            std::thread([p, amp]() { playProfileBlocking(p, amp); }).detach();
+        }
         return ScopedAStatus::ok();
     }
 
@@ -224,39 +240,51 @@ class Vib : public BnVibrator {
     }
 
     ScopedAStatus getCompositionDelayMax(int32_t* _out) override {
-        *_out = 0;
+        *_out = 1000;
         return ScopedAStatus::ok();
     }
 
     ScopedAStatus getCompositionSizeMax(int32_t* _out) override {
-        *_out = 0;
+        *_out = 16;
         return ScopedAStatus::ok();
     }
 
     ScopedAStatus getSupportedPrimitives(std::vector<CompositePrimitive>* _out) override {
         _out->clear();
+        for (int i = 0; i <= 7; ++i) _out->push_back(static_cast<CompositePrimitive>(i));
         return ScopedAStatus::ok();
     }
 
     ScopedAStatus getPrimitiveDuration(CompositePrimitive primitive, int32_t* _out) override {
-        (void)primitive;
-        *_out = g_cfg.clickMs;
+        *_out = primitiveMs(static_cast<int>(primitive));
         return ScopedAStatus::ok();
     }
 
     ScopedAStatus compose(const std::vector<CompositeEffect>& composite,
                           const std::shared_ptr<IVibratorCallback>& callback) override {
-        (void)callback;
         std::vector<CompositeEffect> steps = composite;
+        int baseGain = g_cfg.gain;
         if (steps.empty()) {
-            pulse(g_cfg.clickMs, g_cfg.gain);
+            pulse(g_cfg.clickMs, baseGain);
+            if (callback) {
+                std::thread([callback]() {
+                    usleep(g_cfg.clickMs * 1000);
+                    callback->onComplete();
+                }).detach();
+            }
             return ScopedAStatus::ok();
         }
-        std::thread([steps]() {
+        std::thread([steps, baseGain, callback]() {
             for (const auto& step : steps) {
-                (void)step;
-                pulse(g_cfg.clickMs, g_cfg.gain);
+                int ms = primitiveMs(static_cast<int>(step.primitive));
+                int amp = static_cast<int>(baseGain * step.scale);
+                if (amp < 16) amp = 16;
+                if (amp > 255) amp = 255;
+                if (step.delay > 0) usleep(step.delay * 1000);
+                pulse(ms, amp);
+                usleep(ms * 1000);
             }
+            if (callback) callback->onComplete();
         }).detach();
         return ScopedAStatus::ok();
     }
@@ -321,8 +349,13 @@ class Vib : public BnVibrator {
     ScopedAStatus composePwle(const std::vector<PrimitivePwle>& composite,
                               const std::shared_ptr<IVibratorCallback>& callback) override {
         (void)composite;
-        (void)callback;
         pulse(g_cfg.clickMs, g_cfg.gain);
+        if (callback) {
+            std::thread([callback]() {
+                usleep(g_cfg.clickMs * 1000);
+                callback->onComplete();
+            }).detach();
+        }
         return ScopedAStatus::ok();
     }
 };
