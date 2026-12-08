@@ -1,0 +1,9 @@
++ set -e
++ BT=/home/runner/android-sdk/build-tools/35.0.0
++ AJ=/home/runner/android-sdk/platforms/android-35/android.jar
++ rm -rf build/fod
++ mkdir -p build/fod/classes build/fod/dex
++ /home/runner/android-sdk/build-tools/35.0.0/aapt2 compile --dir fodapp/res -o build/fod/res.zip
++ /home/runner/android-sdk/build-tools/35.0.0/aapt2 link -o build/fod/base.apk -I /home/runner/android-sdk/platforms/android-35/android.jar --manifest fodapp/AndroidManifest.xml build/fod/res.zip
+fodapp/res/xml/fod_a11y.xml:2: error: 'typeWindowStateChanged|typeScreenStateChanged' is incompatible with attribute accessibilityEventTypes (attr) flags [typeAllMask=4294967295, typeAnnouncement=16384, typeAssistReadingContext=16777216, typeContextClicked=8388608, typeGestureDetectionEnd=524288, typeGestureDetectionStart=262144, typeNotificationStateChanged=64, typeTouchExplorationGestureEnd=1024, typeTouchExplorationGestureStart=512, typeTouchInteractionEnd=2097152, typeTouchInteractionStart=1048576, typeViewAccessibilityFocusCleared=65536, typeViewAccessibilityFocused=32768, typeViewClicked=1, typeViewFocused=8, typeViewHoverEnter=128, typeViewHoverExit=256, typeViewLongClicked=2, typeViewScrolled=4096, typeViewSelected=4, typeViewTextChanged=16, typeViewTextSelectionChanged=8192, typeViewTextTraversedAtMovementGranularity=131072, typeWindowContentChanged=2048, typeWindowStateChanged=32, typeWindowsChanged=4194304].
+error: failed linking file resources.
