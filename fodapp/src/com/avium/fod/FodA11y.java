@@ -24,7 +24,10 @@ public class FodA11y extends AccessibilityService {
     private RingView circle;
     private WindowManager.LayoutParams lp;
     private boolean attached = false;
-    private long suppressUntil = 0L;
+
+    /** 收到解锁事件后置 false，直到下一次灭屏才重新置 true */
+    private volatile boolean armed = true;
+
     private BroadcastReceiver screenReceiver;
     private final Handler h = new Handler(Looper.getMainLooper());
 
@@ -39,8 +42,10 @@ public class FodA11y extends AccessibilityService {
             public void onReceive(Context context, Intent intent) {
                 String a = intent == null ? "" : intent.getAction();
                 if (Intent.ACTION_USER_PRESENT.equals(a)) {
-                    suppressUntil = System.currentTimeMillis() + 1200L;
+                    armed = false;
                     detach();
+                } else if (Intent.ACTION_SCREEN_OFF.equals(a)) {
+                    armed = true;
                 }
                 try {
                     update();
@@ -58,7 +63,7 @@ public class FodA11y extends AccessibilityService {
         }
 
         h.removeCallbacksAndMessages(null);
-        h.postDelayed(tick, 200);
+        h.postDelayed(tick, 150);
     }
 
     private int getInt(String key, int def) {
@@ -76,14 +81,14 @@ public class FodA11y extends AccessibilityService {
                 update();
             } catch (Throwable ignored) {
             }
-            h.postDelayed(this, 200);
+            h.postDelayed(this, 150);
         }
     };
 
     private void update() {
         boolean force = getInt("fod_force", 0) == 1;
         boolean locked = km != null && km.isKeyguardLocked();
-        boolean want = force || (locked && System.currentTimeMillis() >= suppressUntil);
+        boolean want = force || (armed && locked);
 
         if (want && !attached) {
             attach();
