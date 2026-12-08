@@ -17,16 +17,16 @@ for f in "$SRC"/android/hardware/vibrator/*.aidl; do
     "$AIDL" --lang=ndk --structured --stability=vintf -I "$SRC" -h gen -o gen "$f"
 done
 
-BM=$(find "$NDK" -name binder_manager.h 2>/dev/null | head -1)
-echo "binder_manager.h -> ${BM:-NOT_FOUND}"
-EXTRA=""
-if [ -n "$BM" ]; then
-    EXTRA="-I$(dirname "$(dirname "$BM")")"
+# NDK does not ship libbinder_ndk headers; pull them from AOSP (official source)
+if [ ! -f binder_native/libs/binder/ndk/include/android/binder_manager.h ]; then
+    git clone --depth 1 --filter=blob:none --sparse https://android.googlesource.com/platform/frameworks/native binder_native
+    ( cd binder_native && git sparse-checkout set libs/binder/ndk/include )
 fi
-echo "EXTRA=$EXTRA"
+ls binder_native/libs/binder/ndk/include/android | head -30
 
 CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
-"$CXX" -std=c++17 -O2 -fPIE -pie -DNDEBUG -static-libstdc++ $EXTRA \
+"$CXX" -std=c++17 -O2 -fPIE -pie -DNDEBUG -static-libstdc++ \
+    -Ibinder_native/libs/binder/ndk/include \
     -I gen -I "$SRC" \
     vibhal/main.cpp $(find gen -name '*.cpp') \
     -lbinder_ndk -llog -o vibhal-arm64
