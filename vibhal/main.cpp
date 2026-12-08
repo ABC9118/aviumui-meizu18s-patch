@@ -1,6 +1,6 @@
-// Avium vibhal v4.2: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
-// v4.2: watchdog re-asserts the service name (the QC HAL can steal it),
-//       async callbacks + composite primitives, one write per pulse.
+// Avium vibhal v5: AIDL v2 vibrator HAL for Meizu 18s (aw8697) on AviumUI GSI
+// v5: the first pulse of every effect is written inline on the binder thread so no
+//     thread scheduling sits on the tap->buzz critical path.
 
 #include <aidl/android/hardware/vibrator/BnVibrator.h>
 #include <android/binder_ibinder.h>
@@ -40,14 +40,14 @@ constexpr const char* kDir = "/sys/class/timed_output/vibrator";
 constexpr const char* kCfgPath = "/data/adb/vibhal/config";
 
 struct Cfg {
-    int clickMs = 25;
-    int doubleMs = 18;
-    int doubleGapMs = 60;
-    int tickMs = 12;
-    int thudMs = 40;
-    int popMs = 10;
-    int heavyMs = 50;
-    int textureMs = 8;
+    int clickMs = 15;
+    int doubleMs = 12;
+    int doubleGapMs = 45;
+    int tickMs = 6;
+    int thudMs = 25;
+    int popMs = 8;
+    int heavyMs = 35;
+    int textureMs = 5;
     int gain = 255;
     int vmax = -1;
     int mback = -1;
@@ -158,23 +158,15 @@ int strengthScale(int strength) {
 int primitiveMs(int primitive) {
     switch (primitive) {
         case 0: return 0;
-        case 1: return 12;
-        case 2: return 20;
-        case 3: return 30;
-        case 4: return 60;
-        case 5: return 90;
-        case 6: return 40;
-        case 7: return 8;
-        case 8: return 12;
-        default: return 12;
-    }
-}
-
-void playProfileBlocking(Profile p, int amp) {
-    for (int i = 0; i < p.repeat; ++i) {
-        pulse(p.ms, amp);
-        usleep(p.ms * 1000);
-        if (i + 1 < p.repeat && p.gapMs > 0) usleep(p.gapMs * 1000);
+        case 1: return 8;
+        case 2: return 14;
+        case 3: return 24;
+        case 4: return 50;
+        case 5: return 80;
+        case 6: return 30;
+        case 7: return 5;
+        case 8: return 8;
+        default: return 8;
     }
 }
 
@@ -212,14 +204,26 @@ class Vib : public BnVibrator {
         *_out = total;
         int amp = g_cfg.gain * strengthScale(static_cast<int>(strength)) / 100;
         if (amp < 16) amp = 16;
-        if (callback) {
-            std::thread([p, amp, callback]() {
-                playProfileBlocking(p, amp);
-                callback->onComplete();
-            }).detach();
-        } else {
-            std::thread([p, amp]() { playProfileBlocking(p, amp); }).detach();
+        pulse(p.ms, amp);
+        if (p.repeat <= 1) {
+            if (callback) {
+                std::thread([total, callback]() {
+                    usleep(total * 1000);
+                    callback->onComplete();
+                }).detach();
+            }
+            return ScopedAStatus::ok();
         }
+        Profile rest = p;
+        std::thread([rest, amp, callback]() {
+            usleep(rest.ms * 1000);
+            for (int i = 1; i < rest.repeat; ++i) {
+                if (rest.gapMs > 0) usleep(rest.gapMs * 1000);
+                pulse(rest.ms, amp);
+                usleep(rest.ms * 1000);
+            }
+            if (callback) callback->onComplete();
+        }).detach();
         return ScopedAStatus::ok();
     }
 
@@ -269,16 +273,19 @@ class Vib : public BnVibrator {
         int baseGain = g_cfg.gain;
         if (steps.empty()) {
             pulse(g_cfg.clickMs, baseGain);
-            if (callback) {
-                std::thread([callback]() {
-                    usleep(g_cfg.clickMs * 1000);
-                    callback->onComplete();
-                }).detach();
-            }
             return ScopedAStatus::ok();
         }
-        std::thread([steps, baseGain, callback]() {
-            for (const auto& step : steps) {
+        int firstMs = primitiveMs(static_cast<int>(steps.front().primitive));
+        int firstAmp = static_cast<int>(baseGain * steps.front().scale);
+        if (firstMs > 0) {
+            if (firstAmp < 16) firstAmp = 16;
+            if (firstAmp > 255) firstAmp = 255;
+            pulse(firstMs, firstAmp);
+        }
+        std::thread([steps, baseGain, callback, firstMs]() {
+            if (firstMs > 0) usleep(firstMs * 1000);
+            for (size_t i = 1; i < steps.size(); ++i) {
+                const auto& step = steps[i];
                 int ms = primitiveMs(static_cast<int>(step.primitive));
                 int amp = static_cast<int>(baseGain * step.scale);
                 if (amp < 16) amp = 16;
@@ -427,10 +434,9 @@ int main(int argc, char** argv) {
     }
     LOGI("registered %s", instance.c_str());
 
-    // The Qualcomm HAL restarts and can take the name over; keep re-asserting it.
     std::thread([addService, vib, instance]() {
         while (true) {
-            usleep(1500 * 1000);
+            usleep(2000 * 1000);
             binder_status_t st = addService(vib->asBinder().get(), instance.c_str());
             if (st == STATUS_OK) LOGI("re-registered %s", instance.c_str());
         }
