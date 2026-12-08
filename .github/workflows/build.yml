@@ -79,3 +79,52 @@ jobs:
           files: |
             build/*.apk
             AviumUI-BrightnessFix-*.zip
+
+  vibhal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Android SDK + NDK
+        run: |
+          set -eux
+          ANDROID_HOME="$HOME/android-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -sSLo /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/clt.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" "ndk;27.0.12077973"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+      - name: Fetch frozen AIDL v2
+        run: |
+          set -eux
+          BASE="https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator"
+          mkdir -p aidl/android/hardware/vibrator
+          for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback; do
+            curl -sSL "$BASE/$f.aidl?format=TEXT" | base64 -d > "aidl/android/hardware/vibrator/$f.aidl"
+          done
+          wc -c aidl/android/hardware/vibrator/*.aidl
+      - name: Compile vibhal
+        run: |
+          set -eux
+          NDK="$ANDROID_HOME/ndk/27.0.12077973"
+          AIDL="$ANDROID_HOME/build-tools/35.0.0/aidl"
+          mkdir -p gen
+          for f in aidl/android/hardware/vibrator/*.aidl; do
+            "$AIDL" --lang=ndk -I aidl -o gen "$f"
+          done
+          CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
+          "$CXX" -std=c++17 -O2 -fPIE -pie -DNDEBUG -static-libstdc++ \
+            -I gen -I aidl \
+            vibhal/main.cpp $(find gen -name '*.cpp') \
+            -lbinder_ndk -llog -o vibhal-arm64
+          file vibhal-arm64
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d vibhal-arm64 | head -20
+      - name: Upload vibhal
+        uses: actions/upload-artifact@v4
+        with:
+          name: vibhal
+          path: |
+            vibhal-arm64
+            vibhal/takeover.sh
