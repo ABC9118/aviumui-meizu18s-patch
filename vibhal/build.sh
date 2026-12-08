@@ -18,16 +18,17 @@ for f in "$SRC"/android/hardware/vibrator/*.aidl; do
 done
 
 # NDK does not ship libbinder_ndk headers; pull them from AOSP (official source)
-BINDER_BASE="https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk/include/android"
+NB="https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/ndk"
 mkdir -p binder_inc/android
-curl -sSL "$BINDER_BASE/?format=JSON" > binder_list.json || true
-head -c 300 binder_list.json || true
-echo
-LIST=$(tr '}' '\n' < binder_list.json | grep -o '"name"[[:space:]]*:[[:space:]]*"[^"]*\.h"' | sed -E 's/.*"([^"]*)"$/\1/' | sort -u)
-echo "LIST=$LIST"
-for h in $LIST; do
-    curl -fsSL "$BINDER_BASE/$h?format=TEXT" 2>/dev/null | base64 -d > "binder_inc/android/$h" || echo "SKIP $h"
-done
+fetch_headers() {
+    dir="$1"; shift
+    for h in "$@"; do
+        curl -fsSL "$NB/$dir/android/$h?format=TEXT" 2>/dev/null | base64 -d > "binder_inc/android/$h" || echo "SKIP $dir/$h"
+    done
+}
+fetch_headers include_ndk binder_ibinder.h binder_parcel.h binder_status.h persistable_bundle.h
+fetch_headers include_platform binder_manager.h binder_process.h binder_parcel_platform.h binder_ibinder_platform.h binder_stability.h binder_shell.h binder_rpc.h binder_libbinder.h
+fetch_headers include_cpp binder_auto_utils.h binder_enums.h binder_interface_utils.h binder_parcel_utils.h binder_parcelable_utils.h binder_to_string.h persistable_bundle_aidl.h binder_internal_logging.h
 wc -c binder_inc/android/*.h
 
 CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
