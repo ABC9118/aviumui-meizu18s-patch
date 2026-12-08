@@ -2,9 +2,10 @@
 // Talks directly to /sys/class/timed_output/vibrator (duration/enable/gain).
 
 #include <aidl/android/hardware/vibrator/BnVibrator.h>
-#include <android/binder_manager.h>
-#include <android/binder_process.h>
+#include <android/binder_ibinder.h>
+#include <android/binder_status.h>
 #include <android/log.h>
+#include <dlfcn.h>
 
 #include <atomic>
 #include <cerrno>
@@ -293,17 +294,35 @@ int main(int argc, char** argv) {
         return 0;
     }
 
-    ABinderProcess_setThreadPoolMaxThreadCount(8);
-    ABinderProcess_startThreadPool();
+    using SetMaxFn = void (*)(uint32_t);
+    using BoolFn = bool (*)();
+    using AddServiceFn = binder_status_t (*)(AIBinder*, const char*);
+
+    void* h = dlopen("libbinder_ndk.so", RTLD_NOW);
+    if (h == nullptr) {
+        LOGI("dlopen libbinder_ndk.so failed: %s", dlerror());
+        return 1;
+    }
+    auto setMax = reinterpret_cast<SetMaxFn>(dlsym(h, "ABinderProcess_setThreadPoolMaxThreadCount"));
+    auto startPool = reinterpret_cast<BoolFn>(dlsym(h, "ABinderProcess_startThreadPool"));
+    auto joinPool = reinterpret_cast<BoolFn>(dlsym(h, "ABinderProcess_joinThreadPool"));
+    auto addService = reinterpret_cast<AddServiceFn>(dlsym(h, "AServiceManager_addService"));
+    if (setMax == nullptr || startPool == nullptr || joinPool == nullptr || addService == nullptr) {
+        LOGI("dlsym platform symbols failed");
+        return 1;
+    }
+
+    setMax(8);
+    startPool();
 
     auto vib = ndk::SharedRefBase::make<Vib>();
     std::string instance = std::string(BnVibrator::descriptor) + "/default";
-    binder_status_t status = AServiceManager_addService(vib->asBinder().get(), instance.c_str());
+    binder_status_t status = addService(vib->asBinder().get(), instance.c_str());
     if (status != STATUS_OK) {
         LOGI("addService(%s) failed: %d", instance.c_str(), static_cast<int>(status));
         return 1;
     }
     LOGI("registered %s", instance.c_str());
-    ABinderProcess_joinThreadPool();
+    joinPool();
     return 0;
 }
