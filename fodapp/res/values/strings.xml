@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AviumFOD</string>
+    <string name="a11y_desc">在锁屏时显示屏下指纹亮圈</string>
 </resources>
