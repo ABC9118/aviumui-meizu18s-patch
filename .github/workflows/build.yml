@@ -98,36 +98,12 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" "ndk;27.0.12077973"
           echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-      - name: Fetch frozen AIDL v2
-        run: |
-          set -eux
-          BASE="https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/vibrator/aidl/aidl_api/android.hardware.vibrator/2/android/hardware/vibrator"
-          mkdir -p aidl/android/hardware/vibrator
-          for f in IVibrator Effect EffectStrength CompositeEffect CompositePrimitive PrimitivePwle ActivePwle Braking BrakingPwle IVibratorCallback; do
-            curl -sSL "$BASE/$f.aidl?format=TEXT" | base64 -d > "aidl/android/hardware/vibrator/$f.aidl"
-          done
-          wc -c aidl/android/hardware/vibrator/*.aidl
       - name: Compile vibhal
         run: |
           set -ux
           exec > >(tee build.log) 2>&1
           set -e
-          NDK="$ANDROID_HOME/ndk/27.0.12077973"
-          AIDL="$ANDROID_HOME/build-tools/35.0.0/aidl"
-          mkdir -p gen
-          for f in aidl/android/hardware/vibrator/*.aidl; do
-            "$AIDL" --lang=ndk --structured --stability=vintf -I aidl -h gen -o gen "$f"
-          done
-          echo "=== generated ==="
-          find gen -type f | head -40
-          CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
-          "$CXX" -std=c++17 -O2 -fPIE -pie -DNDEBUG -static-libstdc++ \
-            -I gen -I aidl \
-            vibhal/main.cpp $(find gen -name '*.cpp') \
-            -lbinder_ndk -llog -o vibhal-arm64
-          echo "=== result ==="
-          file vibhal-arm64
-          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d vibhal-arm64 | head -20
+          bash vibhal/build.sh "$ANDROID_HOME"
       - name: Save build log
         if: always()
         run: |
