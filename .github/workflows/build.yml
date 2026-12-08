@@ -116,7 +116,7 @@ jobs:
           AIDL="$ANDROID_HOME/build-tools/35.0.0/aidl"
           mkdir -p gen
           for f in aidl/android/hardware/vibrator/*.aidl; do
-            "$AIDL" --lang=ndk --structured -h gen -o gen "$f"
+            "$AIDL" --lang=ndk --structured --stability=vintf -I aidl -h gen -o gen "$f"
           done
           echo "=== generated ==="
           find gen -type f | head -40
