@@ -108,15 +108,15 @@ jobs:
           done
           wc -c aidl/android/hardware/vibrator/*.aidl
       - name: Compile vibhal
-        continue-on-error: true
         run: |
           set -ux
           exec > >(tee build.log) 2>&1
+          set -e
           NDK="$ANDROID_HOME/ndk/27.0.12077973"
           AIDL="$ANDROID_HOME/build-tools/35.0.0/aidl"
           mkdir -p gen
           for f in aidl/android/hardware/vibrator/*.aidl; do
-            "$AIDL" --lang=ndk --structured -I aidl -o gen "$f" || echo "AIDL_FAIL $f"
+            "$AIDL" --lang=ndk --structured -h gen -o gen "$f"
           done
           echo "=== generated ==="
           find gen -type f | head -40
