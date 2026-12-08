@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- 光感分档（lux）: tcs3408，分 10 档 -->
+    <integer-array name="config_autoBrightnessLevels">
+        <item>1</item>
+        <item>10</item>
+        <item>40</item>
+        <item>100</item>
+        <item>325</item>
+        <item>1000</item>
+        <item>2500</item>
+        <item>7000</item>
+        <item>16000</item>
+        <item>40000</item>
+    </integer-array>
+
+    <!-- 对应背光值（0-255），数量必须 = levels + 1 -->
+    <integer-array name="config_autoBrightnessLcdBacklightValues">
+        <item>6</item>
+        <item>12</item>
+        <item>22</item>
+        <item>34</item>
+        <item>50</item>
+        <item>78</item>
+        <item>112</item>
+        <item>152</item>
+        <item>200</item>
+        <item>236</item>
+        <item>255</item>
+    </integer-array>
+
+    <!-- 清空 nits 曲线，强制走背光映射（本机 display HAL 无 nits 支持） -->
+    <array name="config_autoBrightnessDisplayValuesNits" />
+
+    <integer name="config_autoBrightnessBrighteningLightDebounce">3000</integer>
+    <integer name="config_autoBrightnessDarkeningLightDebounce">1500</integer>
+    <integer name="config_autoBrightnessInitialLightLevel">100</integer>
+    <bool name="config_automatic_brightness_available">true</bool>
+
+</resources>
