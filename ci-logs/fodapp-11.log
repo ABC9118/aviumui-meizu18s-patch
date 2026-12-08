@@ -1,0 +1,32 @@
++ set -e
++ BT=/home/runner/android-sdk/build-tools/35.0.0
++ AJ=/home/runner/android-sdk/platforms/android-35/android.jar
++ rm -rf build/fod
++ mkdir -p build/fod/classes build/fod/dex
++ /home/runner/android-sdk/build-tools/35.0.0/aapt2 compile --dir fodapp/res -o build/fod/res.zip
++ /home/runner/android-sdk/build-tools/35.0.0/aapt2 link -o build/fod/base.apk -I /home/runner/android-sdk/platforms/android-35/android.jar --manifest fodapp/AndroidManifest.xml build/fod/res.zip
+++ find fodapp/src -name '*.java'
++ javac -source 17 -target 17 -Xlint:-options -classpath /home/runner/android-sdk/platforms/android-35/android.jar -d build/fod/classes fodapp/src/com/avium/fod/FodA11y.java fodapp/src/com/avium/fod/BootReceiver.java fodapp/src/com/avium/fod/FodService.java
+++ find build/fod/classes -name '*.class'
++ /home/runner/android-sdk/build-tools/35.0.0/d8 --lib /home/runner/android-sdk/platforms/android-35/android.jar --min-api 35 --release --output build/fod/dex build/fod/classes/com/avium/fod/BootReceiver.class 'build/fod/classes/com/avium/fod/FodA11y$CircleView.class' 'build/fod/classes/com/avium/fod/FodService$1.class' 'build/fod/classes/com/avium/fod/FodA11y$1.class' build/fod/classes/com/avium/fod/FodService.class build/fod/classes/com/avium/fod/FodA11y.class 'build/fod/classes/com/avium/fod/FodService$CircleView.class'
+Warning: An API level of 35 is not supported by this compiler. Please use an API level of 34 or earlier
++ cp build/fod/base.apk build/fod/unsigned.apk
++ cp build/fod/dex/classes.dex build/fod/classes.dex
++ cd build/fod
++ zip -q unsigned.apk classes.dex
++ unzip -l build/fod/unsigned.apk
++ grep -E 'classes.dex|AndroidManifest'
+     2404  1980-01-01 00:00   AndroidManifest.xml
+     9632  2026-12-08 12:48   classes.dex
++ /home/runner/android-sdk/build-tools/35.0.0/zipalign -f 4 build/fod/unsigned.apk build/fod/aligned.apk
++ keytool -genkeypair -keystore build/fod/ks.jks -storepass android -keypass android -alias avium -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Avium
+Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) with a validity of 10,000 days
+	for: CN=Avium
++ /home/runner/android-sdk/build-tools/35.0.0/apksigner sign --ks build/fod/ks.jks --ks-pass pass:android --key-pass pass:android --out build/fod/AviumFodIcon.apk build/fod/aligned.apk
++ /home/runner/android-sdk/build-tools/35.0.0/aapt2 dump badging build/fod/AviumFodIcon.apk
++ head -3
+package: name='com.avium.meizu18s.fod' versionCode='2' versionName='1.1' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+minSdkVersion:'35'
+targetSdkVersion:'35'
++ ls -l build/fod/AviumFodIcon.apk
+-rw-r--r-- 1 runner runner 16871 Dec  8 12:48 build/fod/AviumFodIcon.apk
